@@ -70,7 +70,7 @@ def main():
 
             hello = recv_msg(conn)
             alice_uov_pk_bytes = base64.b64decode(hello["uov_pk_a"])
-            alice_uov_pk = np.frombuffer(alice_uov_pk_bytes, dtype=np.uint8).reshape(UOV_O, TOT_VARS).astype(np.int64)
+            alice_uov_pk = np.frombuffer(alice_uov_pk_bytes, dtype=np.uint8).reshape(UOV_O, TOT_VARS, TOT_VARS).astype(np.int64)
             alice_fp = neural_sponge_hash(alice_uov_pk_bytes, 16, domain_tag=2).hex()
             print(f"[Bob] Verified Alice Identity Fingerprint: {alice_fp}")
 
@@ -80,13 +80,13 @@ def main():
                 "uov_pk_b": base64.b64encode(bob_uov_pk_bytes).decode("ascii"),
                 "seed_a": base64.b64encode(seed_a).decode("ascii"),
                 "t": base64.b64encode(t_bytes).decode("ascii"),
-                "sig_b": sig_b.hex(),
+                "sig_b": sig_b.astype(np.uint8).tobytes().hex(),
             })
 
             resp = recv_msg(conn)
             u_bytes = base64.b64decode(resp["u"])
             v_bytes = base64.b64decode(resp["v"])
-            sig_a = bytes.fromhex(resp["sig_a"])
+            sig_a = np.frombuffer(bytes.fromhex(resp["sig_a"]), dtype=np.uint8).astype(np.int64)
 
             transcript = neural_sponge_hash(
                 alice_uov_pk_bytes + bob_uov_pk_bytes + kem_pk_bytes + u_bytes + v_bytes,
