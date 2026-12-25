@@ -3,7 +3,7 @@
 
 An experimental post-quantum cryptography suite built from Python & NumPy, targeting NIST Level 1 (\(\ge 128\)-bit post-quantum security).
 
-It is based on a novel (as far as I know) 48-Neuron Dense Cubic Spiking Sponge operating over the prime field \(\mathbb{F}_{251}\), providing domain-separated hashing, XOF key derivation, and Authenticated Encryption with Associated Data (AEAD), paired with a **CCA2-secure Ring-Module-LWE Key Encapsulation Mechanism (FO-KEM)** and an **Unbalanced Oil-and-Vinegar (UOV) Multivariate Quadratic Digital Signature**.
+It is based on a novel (as far as I know) 48-Neuron Dense Cubic Spiking Sponge operating over the prime field $\mathbb{F}_{251}$, providing domain-separated hashing, XOF key derivation, and Authenticated Encryption with Associated Data (AEAD), paired with a CCA2-secure Ring-Module-LWE Key Encapsulation Mechanism (FO-KEM) and an Unbalanced Oil-and-Vinegar (UOV) Multivariate Quadratic Digital Signature.
 
 **Disclaimer:** This repository is an academic research prototype designed for experimentation and benchmarking. It has not yet undergone public peer review and must not, under any circumstance, be used to protect sensitive real-world data.
 
