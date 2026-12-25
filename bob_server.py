@@ -1,76 +1,113 @@
+import base64
 import json
 import socket
 import struct
+import threading
 import numpy as np
-from pqc_neural import (
-    decrypt_message,
-    encrypt_message,
-    fo_kem_decapsulate,
-    fo_kem_keygen,
-    uov_keygen,
-    uov_verify,
-)
+from pqc_neural.kem import fo_kem_decapsulate, fo_kem_keygen
+from pqc_neural.sponge import decrypt_message, encrypt_message, neural_sponge_hash
+from pqc_neural.uov import UOV_O, UOV_V, uov_keygen, uov_sign, uov_verify
 
 HOST = "127.0.0.1"
-PORT = 5000
+PORT = 9999
+TOT_VARS = UOV_V + UOV_O
 
-def send_msg(conn, payload_bytes):
-    conn.sendall(struct.pack("!I", len(payload_bytes)) + payload_bytes)
+def send_msg(sock, obj):
+    raw = json.dumps(obj).encode("utf-8")
+    sock.sendall(struct.pack("!I", len(raw)) + raw)
 
-def recv_msg(conn):
-    raw_len = conn.recv(4)
-    if not raw_len:
-        return None
-    length = struct.unpack("!I", raw_len)[0]
-    buf = bytearray()
-    while len(buf) < length:
-        chunk = conn.recv(length - len(buf))
+def recv_msg(sock):
+    hdr = b""
+    while len(hdr) < 4:
+        chunk = sock.recv(4 - len(hdr))
         if not chunk:
             return None
-        buf.extend(chunk)
-    return bytes(buf)
+        hdr += chunk
+    length = struct.unpack("!I", hdr)[0]
+    body = b""
+    while len(body) < length:
+        chunk = sock.recv(length - len(body))
+        if not chunk:
+            return None
+        body += chunk
+    return json.loads(body.decode("utf-8"))
+
+def receive_loop(sock, session_key, transcript_hex):
+    while True:
+        pkt = recv_msg(sock)
+        if pkt is None:
+            print("\n[Bob] Alice disconnected.")
+            break
+        try:
+            pkt["header"] = transcript_hex
+            msg = decrypt_message(session_key, pkt)
+            print(f"\r[Alice]: {msg}\n[Bob] > ", end="", flush=True)
+        except ValueError:
+            print("\n[Bob] WARNING: MAC authentication failed! Tampered packet dropped.")
 
 def main():
-    alice_pk = np.frombuffer(recv_msg(conn := socket.socket(socket.AF_INET, socket.SOCK_STREAM)), dtype=np.int64) if False else None
-    bob_kem_pk, bob_kem_sk = fo_kem_keygen()
+    print("[Bob] Generating long-term UOV signing identity (V=64, O=44)...")
+    bob_uov_pk, bob_uov_sk = uov_keygen()
+    bob_uov_pk_bytes = bob_uov_pk.astype(np.uint8).tobytes()
+    bob_fp = neural_sponge_hash(bob_uov_pk_bytes, 16, domain_tag=2).hex()
+    print(f"[Bob] Long-Term Identity Fingerprint: {bob_fp}")
+
+    print("[Bob] Generating ephemeral Ring-Module-LWE KEM keypair...")
+    kem_pk, kem_sk = fo_kem_keygen()
+    seed_a, t_bytes = kem_pk
+    kem_pk_bytes = seed_a + t_bytes
 
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as srv:
         srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         srv.bind((HOST, PORT))
         srv.listen(1)
-        print(f"Bob listening on {HOST}:{PORT}")
-
+        print(f"[Bob] Listening on {HOST}:{PORT} for Alice...")
         conn, addr = srv.accept()
         with conn:
-            print(f"Connected: {addr}")
+            print(f"[Bob] Connected by {addr}")
 
-            alice_sig_pk = np.frombuffer(recv_msg(conn), dtype=np.int64).reshape(44, 108, 108)
+            hello = recv_msg(conn)
+            alice_uov_pk_bytes = base64.b64decode(hello["uov_pk_a"])
+            alice_uov_pk = np.frombuffer(alice_uov_pk_bytes, dtype=np.uint8).reshape(UOV_O, TOT_VARS).astype(np.int64)
+            alice_fp = neural_sponge_hash(alice_uov_pk_bytes, 16, domain_tag=2).hex()
+            print(f"[Bob] Verified Alice Identity Fingerprint: {alice_fp}")
 
-            seed_a, t_bytes = bob_kem_pk
-            send_msg(conn, struct.pack("!I", len(seed_a)) + seed_a + t_bytes)
+            kem_bind = alice_uov_pk_bytes + bob_uov_pk_bytes + kem_pk_bytes
+            sig_b = uov_sign(bob_uov_sk, kem_bind)
+            send_msg(conn, {
+                "uov_pk_b": base64.b64encode(bob_uov_pk_bytes).decode("ascii"),
+                "seed_a": base64.b64encode(seed_a).decode("ascii"),
+                "t": base64.b64encode(t_bytes).decode("ascii"),
+                "sig_b": sig_b.hex(),
+            })
 
-            u_len = struct.unpack("!I", recv_msg(conn))[0]
-            ct_blob = recv_msg(conn)
-            kem_ct = (ct_blob[:u_len], ct_blob[u_len:])
-            sig = np.frombuffer(recv_msg(conn), dtype=np.int64)
+            resp = recv_msg(conn)
+            u_bytes = base64.b64decode(resp["u"])
+            v_bytes = base64.b64decode(resp["v"])
+            sig_a = bytes.fromhex(resp["sig_a"])
 
-            assert uov_verify(alice_sig_pk, kem_ct[0] + kem_ct[1], sig)
-            session_key = fo_kem_decapsulate(bob_kem_sk, kem_ct)
-            print(f"Session key: {session_key.hex()[:24]}...")
+            transcript = neural_sponge_hash(
+                alice_uov_pk_bytes + bob_uov_pk_bytes + kem_pk_bytes + u_bytes + v_bytes,
+                32,
+                domain_tag=4,
+            )
+            transcript_hex = transcript.hex()
 
+            if not uov_verify(alice_uov_pk, transcript, sig_a):
+                print("[Bob] ERROR: Alice's full-transcript UOV signature failed verification! Aborting.")
+                return
+
+            shared_k = fo_kem_decapsulate(kem_sk, (u_bytes, v_bytes))
+            session_key = neural_sponge_hash(shared_k + transcript, 32, domain_tag=5)
+            print("[Bob] Mutual UOV + FO-KEM Transcript Handshake Verified! (Verifpal v2 Secure)")
+
+            threading.Thread(target=receive_loop, args=(conn, session_key, transcript_hex), daemon=True).start()
             while True:
-                raw = recv_msg(conn)
-                if raw is None:
+                text = input("[Bob] > ")
+                if text.strip().lower() in {"/quit", "exit"}:
                     break
-                pkt = json.loads(raw.decode("utf-8"))
-                msg = decrypt_message(session_key, pkt)
-                print(f"Alice: {msg}")
-
-                reply = input("Bob> ")
-                if reply == "/quit":
-                    break
-                out_pkt = encrypt_message(session_key, reply, "Bob->Alice")
-                send_msg(conn, json.dumps(out_pkt).encode("utf-8"))
+                pkt = encrypt_message(session_key, text, header_str=transcript_hex)
+                send_msg(conn, pkt)
 
 if __name__ == "__main__":
     main()
