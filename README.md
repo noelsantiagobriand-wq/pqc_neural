@@ -1,4 +1,4 @@
-# `neural_pqc`: Post-Quantum Cryptography Suite over $\mathbb{F}_{251}$
+# `pqc_neural`: Post-Quantum Cryptography Suite over $\mathbb{F}_{251}$
 ## A post-quantum cryptographic suite based on divergent neural networks.
 
 An experimental post-quantum cryptography suite built with Python & NumPy, targeting **NIST Level 1 (\(\ge 128\)-bit post-quantum security)**.
@@ -97,7 +97,7 @@ It is based on a novel (as far as I know) **48-Neuron Dense Cubic Spiking Sponge
   
 ## Open Cryptanalysis Challenges
 
-Think you can break `neural_pqc`? Community cryptanalysis are warmly encouraged! If you find a wwakness, please open a GitHub Issue or Pull Request with your write-up.
+Think you can break `pqc_neural`? Community cryptanalysis are warmly encouraged! If you find a wwakness, please open a GitHub Issue or Pull Request with your write-up.
 
 | Challenge Tier | Target Parameters | Goal | Suggested Attack Vectors |
 | :--- | :--- | :--- | :--- |
