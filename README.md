@@ -8,6 +8,7 @@ It is based on a novel (as far as I know) 48-Neuron Dense Cubic Spiking Sponge o
 **Disclaimer:** This repository is an academic research prototype designed for experimentation and benchmarking. It has not yet undergone public peer review and must not, under any circumstance, be used to protect sensitive real-world data.
 
 ## System Architecture
+```text 
 +-----------------------------------------------------------------------------------+
 |                         AUTHENTICATED PQC SESSION PROTOCOL                        |
 +-----------------------------------------------------------------------------------+
@@ -26,7 +27,7 @@ It is based on a novel (as far as I know) 48-Neuron Dense Cubic Spiking Sponge o
 |     Round: S^(r+1) = ((M^(r) * S^(r) + RC^(r))^3 - S^(0)) mod 251  [10 Rounds]    |
 |                                                                                   |
 +-----------------------------------------------------------------------------------+
-
+```
 
 ## Quickstart
 Prerequisites
