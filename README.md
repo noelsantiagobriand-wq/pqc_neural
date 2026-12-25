@@ -94,6 +94,19 @@ It is based on a novel (as far as I know) **48-Neuron Dense Cubic Spiking Sponge
    * Upgrading to the $48 \times 48$ dense circulant matrix `MIX_MATRICES` collapsed single-neuron differential bias from 100% (Round 0) to `0.960%` (Round 1) and straight into the uniform noise floor ($1/251 \approx 0.398\%$) by **Round 2**—providing a **5x safety margin** over the 10-round schedule.
 3. **SMT / Algebraic Solver Resistance (Microsoft Z3):**
    * Reduced-round known-plaintext key recovery (`N = 12`, `Rate = 4`) timed out across all tested rounds (`15.08s` at Round 1 escalating to `143.22s` at Round 4), confirming resistance against bit-blasting and nonlinear integer SMT solvers.
+  
+## Open Cryptanalysis Challenges
+
+Think you can break `neural_pqc`? Community cryptanalysis are warmly encouraged! If you find a wwakness, please open a GitHub Issue or Pull Request with your write-up.
+
+| Challenge Tier | Target Parameters | Goal | Suggested Attack Vectors |
+| :--- | :--- | :--- | :--- |
+| **Tier 1: Warm-Up** | `N = 12, Rate = 4, ROUNDS = 2` | Recover the hidden initial state $S^{(0)} \in \mathbb{F}_{251}^{12}$ from known-nonce outputs. | Gröbner basis (`F4`/`F5` in SageMath), relinearization, or interpolation over $\mathbb{F}_{251}$. |
+| **Tier 2: Intermediate** | `N = 48, Rate = 16, ROUNDS = 3` | Distinguish squeezed keystream bytes from a true random oracle using fewer than $2^{24}$ queries. | Higher-order differential attacks, cube attacks, or zero-sum distinguishers. |
+| **Tier 3: Full Sponge** | `N = 48, Rate = 16, ROUNDS = 10` | Recover the 256-bit secret key $K$ or forge a valid AEAD tag faster than $2^{128}$ quantum operations. | Algebraic degree analysis, rotational/invariant subspace search, or structural collisions. |
+| **Tier 4: Asymmetric** | `UOV (V=64, O=44)` or `FO-KEM` | Forge a UOV signature over $\mathbb{F}_{251}$ or recover the LWE secret $\mathbf{s}$ without the trapdoor. | Kipnis-Shamir / reconciliation attacks, or BKZ lattice reduction. |
+| **Tier 5: Owning** | Full recoverable plain-text  | Find a way to reliably recover plain-text even with the hardest parameters |
+
 
 ## License
 Distributed under the **MIT License**. See `LICENSE` for more information.
