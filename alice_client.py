@@ -7,10 +7,12 @@ import time
 import numpy as np
 from pqc_neural.kem import fo_kem_encapsulate
 from pqc_neural.sponge import decrypt_message, encrypt_message, neural_sponge_hash
-from pqc_neural.uov import UOV_O, UOV_V, uov_keygen, uov_sign, uov_verify
+from pqc_neural.uov import uov_keygen, uov_sign, uov_verify
 
 HOST = "127.0.0.1"
 PORT = 9999
+UOV_V = 64
+UOV_O = 44
 TOT_VARS = UOV_V + UOV_O
 
 def send_msg(sock, obj):
