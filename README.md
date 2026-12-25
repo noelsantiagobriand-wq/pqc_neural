@@ -65,23 +65,23 @@ It is based on a novel (as far as I know) **48-Neuron Dense Cubic Spiking Sponge
 ### Handshake Latency & Artifact Sizes
 | Operation | Latency | Artifact | Size |
 | :--- | :---: | :--- | :---: |
-| **UOV Keygen** *(offline)* | `5520.22 ms` | **UOV Public Key** | `501.19 KB` (`513,216 B`) |
-| **KEM Keygen** *(offline)* | `23.62 ms` | **UOV Secret Key** | `308.39 KB` (`315,792 B`) |
-| **KEM Encapsulate** | `44.97 ms` | **KEM Public Key** | `1.03 KB` (`1,056 B`) |
-| **UOV Sign** | `11.13 ms` | **KEM Ciphertext** | `1.50 KB` (`1,536 B`) |
-| **UOV Verify** | `9.81 ms` | **UOV Signature** | `0.11 KB` (`108 B`) |
-| **KEM Decapsulate** | `21.71 ms` | **Shared Session Key** | `32 B` (`256 bits`) |
-| **Total Online Handshake** | **`87.62 ms`** | | |
+| **UOV Keygen** *(offline)* | `5596.88 ms` | **UOV Public Key** | `501.19 KB` (`513,216 B`) |
+| **KEM Keygen** *(offline)* | `358.15 ms` | **UOV Secret Key** | `308.39 KB` (`315,792 B`) |
+| **KEM Encapsulate** | `12.38 ms` | **KEM Public Key** | `1.03 KB` (`1,056 B`) |
+| **UOV Sign** | `3.72 ms` | **KEM Ciphertext** | `1.50 KB` (`1,536 B`) |
+| **UOV Verify** | `2.29 ms` | **UOV Signature** | `0.11 KB` (`108 B`) |
+| **KEM Decapsulate** | `6.99 ms` | **Shared Session Key** | `32 B` (`256 bits`) |
+| **Total Online Handshake** | **`25.39 ms`** | | |
 
 ### Sponge AEAD Throughput
 | Payload Size | Encrypt + MAC Tag | Decrypt + Verify |
 | :--- | :---: | :---: |
-| `64 B` | `92.5 KB/s` | `92.5 KB/s` |
-| `256 B` | `126.4 KB/s` | `122.7 KB/s` |
-| `1 KB` | `135.9 KB/s` | `115.8 KB/s` |
-| `4 KB` | `129.3 KB/s` | `125.4 KB/s` |
-| `16 KB` | `125.6 KB/s` | `141.7 KB/s` |
-| `64 KB` | `126.5 KB/s` | `129.5 KB/s` |
+| `64 B` | `282.4 KB/s` | `331.1 KB/s` |
+| `256 B` | `471.7 KB/s` | `476.6 KB/s` |
+| `1 KB` | `492.5 KB/s` | `430.6 KB/s` |
+| `4 KB` | `547.6 KB/s` | `519.4 KB/s` |
+| `16 KB` | `464.0 KB/s` | `471.6 KB/s` |
+| `64 KB` | `489.2 KB/s` | `564.0 KB/s` |
 
 ## Cryptanalysis & Statistical Verification
 
