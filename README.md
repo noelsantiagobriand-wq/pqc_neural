@@ -1,6 +1,6 @@
 # `pqc_neural`: Post-Quantum Cryptography Suite over $\mathbb{F}_{251}$
 ## A post-quantum cryptographic suite based on divergent neural networks.
-Published in [ietf](ietf.com) in [this link](https://www.ietf.org/archive/id/draft-briand-pqc-neural-00.html)
+Published in [ietf](ietf.com) in [this link](https://www.ietf.org/archive/id/draft-briand-pqc-neural-00.html).
 
 An experimental post-quantum cryptography suite built with Python & NumPy, targeting **NIST Level 1 (\(\ge 128\)-bit post-quantum security)**.
 
