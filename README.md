@@ -7,8 +7,6 @@ It is based on a novel (as far as I know) **48-Neuron Dense Cubic Spiking Sponge
 
 > **Disclaimer:** This repository is an academic research prototype designed for experimentation and benchmarking. It has not yet undergone public peer review and must not, under any circumstance, be used to protect sensitive real-world data.
 
----
-
 ## System Architecture
 
 ```text
@@ -32,8 +30,6 @@ It is based on a novel (as far as I know) **48-Neuron Dense Cubic Spiking Sponge
 +-----------------------------------------------------------------------------------+
 ```
 
----
-
 ## Quickstart
 
 ### Prerequisites
@@ -45,8 +41,6 @@ It is based on a novel (as far as I know) **48-Neuron Dense Cubic Spiking Sponge
 1. **End-to-End Handshake Demo:** Run `python demo.py`
 2. **Live Two-Terminal Encrypted Chat:** Open two terminals in the project root directory—run `python bob_server.py` in the first, and `python alice_client.py` in the second.
 3. **Benchmarks:** Run `python benchmark.py` to reproduce the latency, size, and throughput charts.
-
----
 
 ## Mathematical Specifications
 
@@ -65,8 +59,6 @@ It is based on a novel (as far as I know) **48-Neuron Dense Cubic Spiking Sponge
 ### 3. Unbalanced Oil-and-Vinegar Signature ($\mathbb{F}_{251}$)
 * Uses $V = 64$ Vinegar neurons and $O = 44$ Oil neurons ($108$ total variables) over $\mathbb{F}_{251}$.
 * Public quadratic forms $P^{(k)} = S^\top F^{(k)} S \bmod 251$ mask the Oil-Oil zero submatrix, allowing the private key holder to sign via Gaussian elimination while verification evaluates $\sigma^\top P^{(k)} \sigma \equiv \text{NeuralHash}_7(M)_k \pmod{251}$.
-
----
 
 ## Performance Benchmarks (Python / NumPy)
 
@@ -91,8 +83,6 @@ It is based on a novel (as far as I know) **48-Neuron Dense Cubic Spiking Sponge
 | `16 KB` | `125.6 KB/s` | `141.7 KB/s` |
 | `64 KB` | `126.5 KB/s` | `129.5 KB/s` |
 
----
-
 ## Cryptanalysis & Statistical Verification
 
 1. **Statistical Randomness (28,000-Byte Sample):**
@@ -104,8 +94,6 @@ It is based on a novel (as far as I know) **48-Neuron Dense Cubic Spiking Sponge
    * Upgrading to the $48 \times 48$ dense circulant matrix `MIX_MATRICES` collapsed single-neuron differential bias from 100% (Round 0) to `0.960%` (Round 1) and straight into the uniform noise floor ($1/251 \approx 0.398\%$) by **Round 2**—providing a **5x safety margin** over the 10-round schedule.
 3. **SMT / Algebraic Solver Resistance (Microsoft Z3):**
    * Reduced-round known-plaintext key recovery (`N = 12`, `Rate = 4`) timed out across all tested rounds (`15.08s` at Round 1 escalating to `143.22s` at Round 4), confirming resistance against bit-blasting and nonlinear integer SMT solvers.
-
----
 
 ## License
 Distributed under the **MIT License**. See `LICENSE` for more information.
