@@ -106,7 +106,7 @@ Think you can break `pqc_neural`? Community cryptanalysis are warmly encouraged!
 | **Tier 2: Intermediate** | `N = 48, Rate = 16, ROUNDS = 3` | Distinguish squeezed keystream bytes from a true random oracle using fewer than $2^{24}$ queries. | Higher-order differential attacks, cube attacks, or zero-sum distinguishers. |
 | **Tier 3: Full Sponge** | `N = 48, Rate = 16, ROUNDS = 10` | Recover the 256-bit secret key $K$ or forge a valid AEAD tag faster than $2^{128}$ quantum operations. | Algebraic degree analysis, rotational/invariant subspace search, or structural collisions. |
 | **Tier 4: Asymmetric** | `UOV (V=64, O=44)` or `FO-KEM` | Forge a UOV signature over $\mathbb{F}_{251}$ or recover the LWE secret $\mathbf{s}$ without the trapdoor. | Kipnis-Shamir / reconciliation attacks, or BKZ lattice reduction. |
-| **Tier 5: Owning** | Full recoverable plain-text  | Find a way to reliably recover plain-text even with the hardest parameters |
+| **Tier 5: Owning** | Full recoverable plain-text  | Find a way to reliably recover plain-text even with the hardest parameters | Figure it out |
 
 
 ## License
