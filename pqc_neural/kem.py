@@ -6,7 +6,7 @@ from .sponge import neural_sponge_hash
 Q = 3329
 RING_N = 256
 MOD_K = 2
-NOISE_BOUND = 2
+NOISE_BOUND = 1
 
 def _negacyclic_mat(poly):
     idx = np.arange(RING_N)
