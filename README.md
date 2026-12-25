@@ -1,4 +1,4 @@
-# `neural_pqc`: Post-Quantum Cryptography Suite over $mathbb{F}_{251}$
+# `neural_pqc`: Post-Quantum Cryptography Suite over $\mathbb{F}_{251}$
 ## A post-quantum cryptographic packet based on divergent neural networks.
 
 An experimental post-quantum cryptography suite built from Python & NumPy, targeting NIST Level 1 (\(\ge 128\)-bit post-quantum security).
