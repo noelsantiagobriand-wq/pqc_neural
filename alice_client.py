@@ -63,14 +63,14 @@ def main():
 
         srv_hello = recv_msg(sock)
         bob_uov_pk_bytes = base64.b64decode(srv_hello["uov_pk_b"])
-        bob_uov_pk = np.frombuffer(bob_uov_pk_bytes, dtype=np.uint8).reshape(UOV_O, TOT_VARS).astype(np.int64)
+        bob_uov_pk = np.frombuffer(bob_uov_pk_bytes, dtype=np.uint8).reshape(UOV_O, TOT_VARS, TOT_VARS).astype(np.int64)
         bob_fp = neural_sponge_hash(bob_uov_pk_bytes, 16, domain_tag=2).hex()
         print(f"[Alice] Verified Bob Identity Fingerprint: {bob_fp}")
 
         seed_a = base64.b64decode(srv_hello["seed_a"])
         t_bytes = base64.b64decode(srv_hello["t"])
         kem_pk_bytes = seed_a + t_bytes
-        sig_b = bytes.fromhex(srv_hello["sig_b"])
+        sig_b = np.frombuffer(bytes.fromhex(srv_hello["sig_b"]), dtype=np.uint8).astype(np.int64)
 
         kem_bind = alice_uov_pk_bytes + bob_uov_pk_bytes + kem_pk_bytes
         if not uov_verify(bob_uov_pk, kem_bind, sig_b):
@@ -90,7 +90,7 @@ def main():
         send_msg(sock, {
             "u": base64.b64encode(u_bytes).decode("ascii"),
             "v": base64.b64encode(v_bytes).decode("ascii"),
-            "sig_a": sig_a.hex(),
+            "sig_a": sig_a.astype(np.uint8).tobytes().hex(),
         })
 
         session_key = neural_sponge_hash(shared_k + transcript, 32, domain_tag=5)
