@@ -10,16 +10,21 @@ class SpongeV2Tests(unittest.TestCase):
         self.message = "Neural Sponge v2 test message"
         self.header = "test-header"
 
-    def test_roundtrip(self):
-        packet = v2._encrypt_with_nonce(
-            self.key, self.message, self.header, self.nonce
+    def packet(self, message=None, header=None):
+        return v2._encrypt_with_nonce(
+            self.key,
+            self.message if message is None else message,
+            self.header if header is None else header,
+            self.nonce
         )
-        self.assertEqual(v2.decrypt_message(self.key, packet), self.message)
+
+    def test_roundtrip(self):
+        for message in ("", "short", "x" * 32, "x" * 33, "x" * 100):
+            packet = self.packet(message=message)
+            self.assertEqual(v2.decrypt_message(self.key, packet), message)
 
     def test_ciphertext_tamper_rejected(self):
-        packet = v2._encrypt_with_nonce(
-            self.key, self.message, self.header, self.nonce
-        )
+        packet = self.packet()
         raw = bytearray.fromhex(packet["ciphertext"])
         raw[0] ^= 1
         packet["ciphertext"] = raw.hex()
@@ -27,9 +32,7 @@ class SpongeV2Tests(unittest.TestCase):
             v2.decrypt_message(self.key, packet)
 
     def test_tag_tamper_rejected(self):
-        packet = v2._encrypt_with_nonce(
-            self.key, self.message, self.header, self.nonce
-        )
+        packet = self.packet()
         raw = bytearray.fromhex(packet["tag"])
         raw[0] ^= 1
         packet["tag"] = raw.hex()
@@ -37,10 +40,16 @@ class SpongeV2Tests(unittest.TestCase):
             v2.decrypt_message(self.key, packet)
 
     def test_header_tamper_rejected(self):
-        packet = v2._encrypt_with_nonce(
-            self.key, self.message, self.header, self.nonce
-        )
-        packet["header"] += "\\x00"
+        packet = self.packet()
+        packet["header"] += "\x00"
+        with self.assertRaisesRegex(ValueError, "Authentication failed"):
+            v2.decrypt_message(self.key, packet)
+
+    def test_nonce_tamper_rejected(self):
+        packet = self.packet()
+        raw = bytearray.fromhex(packet["nonce"])
+        raw[0] ^= 1
+        packet["nonce"] = raw.hex()
         with self.assertRaisesRegex(ValueError, "Authentication failed"):
             v2.decrypt_message(self.key, packet)
 
@@ -62,8 +71,8 @@ class SpongeV2Tests(unittest.TestCase):
 
     def test_hash_byte_alias_regression(self):
         self.assertNotEqual(
-            v2.neural_sponge_hash(b"\\x00"),
-            v2.neural_sponge_hash(b"\\xfb")
+            v2.neural_sponge_hash(b"\x00"),
+            v2.neural_sponge_hash(b"\xfb")
         )
 
     def test_hash_output_length(self):
