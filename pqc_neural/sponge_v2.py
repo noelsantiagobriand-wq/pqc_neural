@@ -38,7 +38,7 @@ def _hkdf(ikm, salt, info, length):
     return bytes(output[:length])
 
 def _uniform_field_elements(seed, count):
-    # Rejection sampling from 16-bit integers; 65535 is the only rejected value.
+    # Rejection sampling: 0..65534 contains exactly 255 representatives per residue.
     out = []
     counter = 0
     while len(out) < count:
@@ -71,7 +71,6 @@ def _absorb_block(state, block):
     return _permute(state)
 
 def _absorb_frame(state, frame_type, data):
-    # Injective frame: one-byte type, 64-bit length, payload, 256 delimiter.
     if not 0 <= frame_type <= 255:
         raise ValueError("Invalid frame type")
     framed = bytes([frame_type]) + len(data).to_bytes(8, "big") + data
@@ -84,13 +83,27 @@ def _absorb_frame(state, frame_type, data):
     return state
 
 def _squeeze(state, length):
+    # Exact 9-bit encoding: all 257 field elements have distinct encodings.
+    if length < 0:
+        raise ValueError("length must be non-negative")
     out = bytearray()
+    accumulator = 0
+    available_bits = 0
+    s = np.asarray(state, dtype=np.int64).copy()
+
     while len(out) < length:
-        # Exact, injective encoding: every field element is represented by uint16.
-        out.extend(np.asarray(state[:RATE], dtype="<u2").tobytes())
+        for value in s[:RATE]:
+            accumulator |= int(value) << available_bits
+            available_bits += 9
+            while available_bits >= 8 and len(out) < length:
+                out.append(accumulator & 0xFF)
+                accumulator >>= 8
+                available_bits -= 8
+            if len(out) == length:
+                break
         if len(out) < length:
-            state = _permute(state)
-    return bytes(out[:length])
+            s = _permute(s)
+    return bytes(out)
 
 def neural_sponge_hash(data_bytes, out_bytes=32, domain_tag=0):
     data = bytes(data_bytes)
@@ -98,9 +111,11 @@ def neural_sponge_hash(data_bytes, out_bytes=32, domain_tag=0):
         raise ValueError("out_bytes must be a non-negative integer")
     if not isinstance(domain_tag, int) or not 0 <= domain_tag <= 255:
         raise ValueError("domain_tag must be an integer from 0 to 255")
-    domain = bytes([domain_tag])
-    state = _initial_state(b"NeuralSponge-v2-public-hash", b"\x00" * NONCE_BYTES,
-                           b"hash/" + domain)
+    state = _initial_state(
+        b"NeuralSponge-v2-public-hash",
+        b"\x00" * NONCE_BYTES,
+        b"hash/" + bytes([domain_tag])
+    )
     state = _absorb_frame(state, 1, data)
     return _squeeze(state, out_bytes)
 
@@ -122,20 +137,14 @@ def _encrypt_with_nonce(key_bytes, plaintext_str, header_str, nonce):
         state[0] = (state[0] + (counter & 0xFFFF)) % P
         state[1] = (state[1] + ((counter >> 16) & 0xFFFF)) % P
         state = _permute(state)
-        stream = _squeeze(state.copy(), len(chunk))
+        stream = _squeeze(state, len(chunk))
         encrypted = bytes(a ^ b for a, b in zip(chunk, stream))
         ciphertext.extend(encrypted)
+        frame = counter.to_bytes(8, "big") + encrypted
+        state = _absorb_frame(state, 4, frame)
 
-        for pos in range(0, len(encrypted), RATE):
-            part = encrypted[pos:pos + RATE]
-            values = list(part)
-            values.append(256)
-            values.extend([0] * (RATE - len(values)))
-            state = _absorb_block(state, values)
-
-    state = _absorb_frame(state, 4, len(ciphertext).to_bytes(8, "big"))
-    state = _permute(state)
-    tag = np.asarray(state[:16], dtype="<u2").tobytes()
+    state = _absorb_frame(state, 5, len(ciphertext).to_bytes(8, "big"))
+    tag = _squeeze(state, TAG_BYTES)
     return {
         "version": 2,
         "header": header_str,
@@ -149,8 +158,8 @@ def encrypt_message(key_bytes, plaintext_str, header_str=""):
     return _encrypt_with_nonce(key_bytes, plaintext_str, header_str, nonce)
 
 def decrypt_message(key_bytes, packet):
-    if packet.get("version") != 2:
-        raise ValueError("Unsupported packet version")
+    if not isinstance(packet, dict) or packet.get("version") != 2:
+        raise ValueError("Unsupported or malformed packet")
     try:
         nonce = bytes.fromhex(packet["nonce"])
         ciphertext = bytes.fromhex(packet["ciphertext"])
@@ -175,19 +184,13 @@ def decrypt_message(key_bytes, packet):
         state[0] = (state[0] + (counter & 0xFFFF)) % P
         state[1] = (state[1] + ((counter >> 16) & 0xFFFF)) % P
         state = _permute(state)
-        stream = _squeeze(state.copy(), len(chunk))
+        stream = _squeeze(state, len(chunk))
         plaintext.extend(a ^ b for a, b in zip(chunk, stream))
+        frame = counter.to_bytes(8, "big") + chunk
+        state = _absorb_frame(state, 4, frame)
 
-        for pos in range(0, len(chunk), RATE):
-            part = chunk[pos:pos + RATE]
-            values = list(part)
-            values.append(256)
-            values.extend([0] * (RATE - len(values)))
-            state = _absorb_block(state, values)
-
-    state = _absorb_frame(state, 4, len(ciphertext).to_bytes(8, "big"))
-    state = _permute(state)
-    expected_tag = np.asarray(state[:16], dtype="<u2").tobytes()
+    state = _absorb_frame(state, 5, len(ciphertext).to_bytes(8, "big"))
+    expected_tag = _squeeze(state, TAG_BYTES)
 
     if not hmac.compare_digest(supplied_tag, expected_tag):
         raise ValueError("Authentication failed")
