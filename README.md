@@ -1,4 +1,5 @@
 # `pqc_neural`: Post-Quantum Cryptography Suite over $\mathbb{F}_{251}$
+# Edit (27/12/2026): Several security issues have been found. We recommend not using this system until it has been re-worked.
 ## A post-quantum cryptographic suite based on divergent neural networks.
 Published in [ietf](ietf.com) in [this link](https://www.ietf.org/archive/id/draft-briand-pqc-neural-00.html).
 
