@@ -134,7 +134,34 @@ structured combinations of output bits.
 
 CI run: [workflow run #27](https://github.com/noelsantiagobriand-wq/pqc_neural/actions/runs/52990621927).
 
-## 6. Current interpretation
+
+## 7. Restricted-subspace algebraic degree
+
+The algebraic-degree audit exhaustively evaluated two 8-dimensional affine
+subspaces, each containing 256 inputs, and computed the algebraic normal form
+degree of all 3,712 output coordinates.
+
+- Neuron subspace: selected input positions
+  `[68, 22, 127, 47, 118, 0, 48, 4]`.
+  Degree histogram for degrees 0..8:
+  `[0, 0, 0, 0, 0, 0, 8, 1880, 1824]`.
+- Topology subspace: selected input positions
+  `[415, 1485, 1966, 2382, 2600, 2013, 2109, 984]`.
+  Degree histogram for degrees 0..8:
+  `[0, 0, 0, 0, 0, 0, 8, 1878, 1826]`.
+
+Both profiles are close to the expected degree distribution of random
+8-variable Boolean functions: approximately 50% degree 8, 49.8% degree 7,
+and 0.2% degree 6. The observed mean degree was about 7.489 in both subspaces.
+
+This indicates rapid algebraic-degree growth along these two sampled
+8-variable subspaces. It does not determine the global algebraic degree in
+3,712 variables, prove pseudorandomness, or rule out low-degree relations
+that involve other structured combinations of variables.
+
+CI run: [workflow run #30](https://github.com/noelsantiagobriand-wq/pqc_neural/actions/runs/52990874843).
+
+## 8. Current interpretation
 
 The component-level results are not uniform:
 
