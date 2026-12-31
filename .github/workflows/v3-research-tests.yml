@@ -37,3 +37,5 @@ jobs:
         run: PYTHONPATH=. python research/round_by_round_differential_trails_v3.py
       - name: Run calibrated ideal-Feistel differential comparison
         run: PYTHONPATH=. python research/calibrated_feistel_differentials_v3.py
+      - name: Run full 24-round permutation differential null comparison
+        run: PYTHONPATH=. python research/full_permutation_differential_null_v3.py
