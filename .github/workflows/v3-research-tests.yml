@@ -27,3 +27,5 @@ jobs:
         run: PYTHONPATH=. python research/algebraic_degree_audit_v3.py
       - name: Run expanded full-permutation differential probe
         run: PYTHONPATH=. python research/differential_probe_v3.py
+      - name: Run neuron tweak structure audit
+        run: PYTHONPATH=. python research/neuron_tweak_structure_v3.py
