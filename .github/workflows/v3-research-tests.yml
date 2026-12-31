@@ -18,4 +18,4 @@ jobs:
       - name: Run property and interface tests
         run: python -m unittest discover -s tests -p "test_sponge_v3*.py" -v
       - name: Run structural Feistel audit
-        run: python research/structural_audit_v3.py
+        run: PYTHONPATH=. python research/structural_audit_v3.py
