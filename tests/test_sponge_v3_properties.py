@@ -44,6 +44,27 @@ class RewiringPropertyTests(unittest.TestCase):
             changed += _rewire(topology, n1) != _rewire(topology, n2)
         self.assertEqual(changed, 30)
 
+    def test_source_extraction_is_strictly_seven_bits(self):
+        rng = random.Random(2026)
+        for _ in range(5000):
+            topology = rng.getrandbits(TOPOLOGY_BITS)
+            target = rng.randrange(NEURONS)
+            slot = rng.randrange(DEGREE)
+            source = _source(topology, target, slot)
+            self.assertGreaterEqual(source, 0)
+            self.assertLess(source, NEURONS)
+
+    def test_neuron_layer_is_not_inert(self):
+        rng = random.Random(2027)
+        changed = []
+        for _ in range(100):
+            neurons = rng.getrandbits(NEURONS)
+            topology = rng.getrandbits(TOPOLOGY_BITS)
+            updated = _apply_neuron_layer(neurons, topology)
+            changed.append((neurons ^ updated).bit_count())
+        self.assertGreater(sum(changed) / len(changed), 20)
+        self.assertGreater(min(changed), 0)
+
     def test_connection_addresses_remain_seven_bit_values(self):
         rng = random.Random(88)
         topology = _rewire(rng.getrandbits(TOPOLOGY_BITS), rng.getrandbits(NEURONS))
