@@ -35,3 +35,5 @@ jobs:
         run: PYTHONPATH=. python research/targeted_feistel_differentials_v3.py
       - name: Run round-by-round differential trail screen
         run: PYTHONPATH=. python research/round_by_round_differential_trails_v3.py
+      - name: Run calibrated ideal-Feistel differential comparison
+        run: PYTHONPATH=. python research/calibrated_feistel_differentials_v3.py
