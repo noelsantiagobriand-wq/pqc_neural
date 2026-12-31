@@ -10,7 +10,7 @@ import random
 
 from pqc_neural.sponge_v3 import (
     _feistel_f, _rewire, _round_constant, _MASK_HALF,
-    _HALF_BITS, REWIRE_ROUNDS, NEURONS,
+    _HALF_BITS, REWIRE_ROUNDS, NEURONS, STATE_BITS, _permute_int,
 )
 
 
@@ -78,11 +78,27 @@ def differential_round_profiles(samples=24, flips_per_half=32):
     return profiles
 
 
+def full_permutation_differentials(samples=4, flips_per_class=32):
+    rng = random.Random(20270101)
+    results = {"neuron": [], "topology": []}
+    for _ in range(samples):
+        state = rng.getrandbits(STATE_BITS)
+        baseline = _permute_int(state)
+        for category, start, stop in (
+            ("neuron", 0, NEURONS),
+            ("topology", NEURONS, STATE_BITS),
+        ):
+            for position in rng.sample(range(start, stop), flips_per_class):
+                changed = _permute_int(state ^ (1 << position))
+                results[category].append((baseline ^ changed).bit_count())
+    return results
+
 def main():
     values, spectrum = walsh_spectrum()
     ones = sum(values)
     offsets = check_round_offsets()
     profiles = differential_round_profiles()
+    full_diff = full_permutation_differentials()
     print("LOCAL_CORE_ONES={}/16".format(ones))
     print("LOCAL_CORE_WALSH={}".format(",".join(map(str, spectrum))))
     print("LOCAL_CORE_MAX_ABS_WALSH={}".format(max(map(abs, spectrum))))
@@ -96,6 +112,10 @@ def main():
             right_mean = sum(right_values) / len(right_values)
             print("  round={} left_mean={:.2f} right_mean={:.2f} total_mean={:.2f}".format(
                 index, left_mean, right_mean, left_mean + right_mean))
+    for category, distances in full_diff.items():
+        print("FULL_PERMUTATION_DIFFERENTIAL={} samples={} mean={:.2f}/{} range={}..{}".format(
+            category, len(distances), sum(distances) / len(distances),
+            STATE_BITS, min(distances), max(distances)))
 
 
 if __name__ == "__main__":
