@@ -33,3 +33,5 @@ jobs:
         run: PYTHONPATH=. python research/basis_differential_sweep_v3.py
       - name: Run targeted Feistel differential probes
         run: PYTHONPATH=. python research/targeted_feistel_differentials_v3.py
+      - name: Run round-by-round differential trail screen
+        run: PYTHONPATH=. python research/round_by_round_differential_trails_v3.py
