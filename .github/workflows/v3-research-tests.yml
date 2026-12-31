@@ -31,3 +31,5 @@ jobs:
         run: PYTHONPATH=. python research/neuron_tweak_structure_v3.py
       - name: Sweep all single-bit input differentials
         run: PYTHONPATH=. python research/basis_differential_sweep_v3.py
+      - name: Run targeted Feistel differential probes
+        run: PYTHONPATH=. python research/targeted_feistel_differentials_v3.py
