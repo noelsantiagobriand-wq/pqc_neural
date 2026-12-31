@@ -19,3 +19,5 @@ jobs:
         run: python -m unittest discover -s tests -p "test_sponge_v3*.py" -v
       - name: Run structural Feistel audit
         run: PYTHONPATH=. python research/structural_audit_v3.py
+      - name: Run neuron-layer structural audit
+        run: PYTHONPATH=. python research/neuron_layer_audit_v3.py
