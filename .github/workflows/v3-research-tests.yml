@@ -29,3 +29,5 @@ jobs:
         run: PYTHONPATH=. python research/differential_probe_v3.py
       - name: Run neuron tweak structure audit
         run: PYTHONPATH=. python research/neuron_tweak_structure_v3.py
+      - name: Sweep all single-bit input differentials
+        run: PYTHONPATH=. python research/basis_differential_sweep_v3.py
