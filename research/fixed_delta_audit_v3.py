@@ -38,6 +38,19 @@ def audit_delta(delta, samples=128, seed=20261231):
     }
 
 
+
+def null_max_bias(samples=128, trials=500, seed=8675309):
+    rng = random.Random(seed)
+    maxima = []
+    for _ in range(trials):
+        maximum = 0.0
+        for _ in range(STATE_BITS):
+            count = rng.getrandbits(samples).bit_count()
+            maximum = max(maximum, abs(count / samples - 0.5))
+        maxima.append(maximum)
+    maxima.sort()
+    return sum(maxima) / len(maxima), maxima[int(0.95 * (len(maxima) - 1))]
+
 def main():
     deltas = {
         "neuron_bit_0": 1 << 0,
@@ -45,6 +58,9 @@ def main():
         "topology_bit_0": 1 << 128,
         "topology_bit_last": 1 << (STATE_BITS - 1),
     }
+    null_mean, null_p95 = null_max_bias()
+    print("NULL_MAX_BIT_BIAS_MEAN={:.4f} P95={:.4f} samples=128 trials=500".format(
+        null_mean, null_p95))
     for index, (name, delta) in enumerate(deltas.items()):
         result = audit_delta(delta, seed=20261231 + index)
         print(
