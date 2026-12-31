@@ -1,65 +1,71 @@
-# Self-Rewiring Neural Sponge v3 — research prototype
+# Self-Rewiring Neural Sponge v3.1 — research prototype
 
-## Core idea
+## Design change
 
-The defining feature is a network whose connectivity changes as a deterministic
-function of its neuron state. Both neuron values and connection bits belong to
-the permutation state. This preserves the self-rewiring idea rather than
-replacing it with a fixed-connectivity neural network.
+The earlier v3 topology update merely toggled fixed candidate-edge bits. That
+was not genuine rewiring. In v3.1 each connection stores a 7-bit source-neuron
+address, so a topology update can redirect a connection to any of the 128
+neurons.
 
-## State and topology
+## State
 
-- 128 binary neurons.
-- Four candidate incoming connections per neuron (512 mutable edge bits).
-- Total permutation state: 640 bits (80 bytes).
-- Candidate source offsets: 1, 7, 29, and 53 modulo 128.
-- 24 rounds; 32-byte sponge rate and 384-bit nominal capacity.
+- 128 binary neuron values.
+- 4 incoming source addresses per neuron.
+- Each address is 7 bits; 512 addresses use 3584 bits.
+- Total permutation state: 3712 bits (464 bytes).
+- Sponge rate: 256 bits; nominal capacity: 3456 bits.
+- 24 outer rounds and 12 Feistel rounds per topology update.
 
-The candidate-edge slots provide a fixed address space for connections. Their
-bits determine which connections are active in a given round. The active
-topology evolves during permutation execution.
+The topology is the full vector of source addresses. Duplicate sources and
+self-addresses are representable. Self-addresses are ignored by the neuron
+update to keep its Toffoli operations reversible.
 
-## Reversible round
+## Neuron update
 
-For each round, in order:
+For each target neuron, each pair among its four source addresses defines a
+Toffoli gate. If both controls differ from the target, the target bit is
+toggled when both control bits are one. Gates are applied in a fixed order.
+The inverse applies exactly the same gates in reverse order.
 
-1. XOR a fixed public round constant into the neuron register.
-2. For each neuron, apply topology-controlled Toffoli gates. A gate targeting
-   neuron i uses two of its four candidate source neurons as controls and is
-   enabled when both corresponding connection bits are set.
-3. Rewire: toggle each candidate edge (i, source) when both endpoint neuron
-   bits are 1.
+## Self-rewiring update
 
-The neuron layer is a sequence of Toffoli gates, each self-inverse. Its inverse
-is the same gates in reverse order. The rewiring layer is A ^= H(x) while x
-is unchanged, so it is also self-inverse. Round constants are XORs and hence
-self-inverse. Therefore the full state transition is bijective; the inverse
-routine reverses the rounds and undoes these operations in reverse order.
+The 3584-bit topology is split into two 1792-bit halves and transformed by a
+12-round Feistel network. Its round function combines rotations, nonlinear
+AND terms, fixed round constants, and a repeated expansion of the current
+128-bit neuron vector. The neuron vector is the tweak for topology evolution.
 
-## Sponge interface
+A Feistel network is invertible regardless of whether its round function is
+invertible. The inverse processes rounds in reverse order. Thus, for fixed
+neuron state, the topology update is bijective.
 
-The prototype provides a domain-separated byte-oriented sponge XOF/hash
-interface. It is an experimental research object only. It is not wired into
-the KEM, signature, encryption, or key derivation code.
+## Complete outer round
 
-## Security status — important
+1. XOR a public round constant into the neuron vector.
+2. Update neurons using the current source-address topology.
+3. Rewire all source addresses using the state-tweaked Feistel network.
 
-This design is **not established secure and is not established post-quantum
-secure**. Reversibility proves only that the round function is a permutation.
-It does not prove pseudorandomness, collision resistance, preimage resistance,
-indifferentiability, or resistance to classical/quantum cryptanalysis.
+The inverse undoes these steps in reverse order. This establishes bijectivity
+of the implemented state transition, subject to correctness of the code.
 
-The 384-bit nominal capacity gives only a generic bound under ideal-permutation
-assumptions; it says nothing about structural attacks against this specific
-construction. The restricted candidate-edge topology, simple AND-based
-rewiring rule, low-degree Toffoli layer, and fixed offsets are all potential
-attack surfaces. Do not use this prototype for real secrets or production
-protocols.
+## Security status
 
-## Initial validation
+This is an experimental design, not a secure or post-quantum-secure primitive.
+The larger state and more complex rewiring do not establish security. The
+Feistel round function is custom and unreviewed; the fixed rotations, repeated
+neuron tweak, sparse neuron layer, and address structure may admit structural,
+differential, algebraic, or invariant-based attacks. No security level should
+be inferred from the nominal capacity.
 
-The unit tests check the implementation's inverse, deterministic output,
-framing, XOF prefix consistency, and input validation. These are correctness
-tests, not security tests. Further work must include structural analysis,
-SAT/SMT and algebraic attacks, differential/linear analysis, reduced-round
-experiments, and a quantum-aware security argument before making any PQC claim.
+The sponge interface is for experiments only. It is not integrated into the
+KEM, signature, encryption, or key derivation code. Do not use it for real
+secrets or production protocols.
+
+## Required analysis
+
+- Verify permutation/inverse over random and structured states.
+- Test topology-address distribution and repeated-edge behavior.
+- Search for fixed points, short cycles, invariant subspaces, and weak states.
+- Analyse reduced-round differential and linear propagation.
+- Attempt algebraic/SAT/SMT attacks on the rewiring and neuron layers.
+- Compare against SHAKE256 as a benchmark, not as a security substitute.
+- Obtain independent cryptanalysis before making any PQC claim.
