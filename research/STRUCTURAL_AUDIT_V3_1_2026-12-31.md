@@ -103,7 +103,38 @@ Hamming distance quickly in this sample. That is a useful diffusion result,
 but avalanche behavior does not rule out differential, linear, algebraic,
 invariant-subspace, or other attacks.
 
-## 5. Current interpretation
+
+## 5. Fixed-difference output-bit marginals
+
+Four fixed input differences were tested against 128 random base states each:
+neuron bit 0, neuron bit 63, topology bit 0, and the final topology bit.
+For each difference, the audit measured the output Hamming-weight distribution,
+each output bit's empirical toggle frequency, and the number of distinct
+output differences.
+
+| Fixed input difference | Mean output weight | Maximum output-bit bias |
+|---|---:|---:|
+| Neuron bit 0 | 1,851.15 | 0.1641 |
+| Neuron bit 63 | 1,853.63 | 0.1641 |
+| Topology bit 0 | 1,857.80 | 0.1641 |
+| Final topology bit | 1,854.53 | 0.1484 |
+
+All four differences produced 128 distinct output differences from 128 sampled
+base states. The output-weight means are close to the 1,856 expectation for
+a random-looking 3,712-bit output difference.
+
+To interpret the maximum per-bit bias, a null calibration generated 500
+independent random samples of 128 bits for each of 3,712 output positions.
+The mean maximum absolute bias under this null was 0.1652; its empirical
+95th percentile was 0.1875. All observed maxima were below that 95th
+percentile. Thus these small experiments show no conspicuous per-bit marginal
+bias for the four tested differences. They do not test higher-order
+correlations, all possible input differences, or distinguishers using
+structured combinations of output bits.
+
+CI run: [workflow run #27](https://github.com/noelsantiagobriand-wq/pqc_neural/actions/runs/52990621927).
+
+## 6. Current interpretation
 
 The component-level results are not uniform:
 
