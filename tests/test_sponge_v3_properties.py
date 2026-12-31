@@ -8,11 +8,40 @@ from pqc_neural.sponge_v3 import (
     STATE_BYTES, TOPOLOGY_BITS, _MASK_HALF, _MASK_TOPOLOGY, _rewire,
     _unrewire, _permute_int, _invert_int, neural_permute,
     neural_permute_inverse, neural_sponge_hash, neural_sponge_xof,
+    _source, _apply_neuron_layer, _frame,
 )
+from reference_sponge_v3 import permute as reference_permute, neuron_layer as reference_neuron_layer
 
 
 def bit_count(x):
     return x.bit_count()
+
+
+class IndependentReferenceTests(unittest.TestCase):
+    def test_reference_neuron_layer_matches_production(self):
+        rng = random.Random(20261231)
+        for _ in range(250):
+            neurons = rng.getrandbits(NEURONS)
+            topology = rng.getrandbits(TOPOLOGY_BITS)
+            self.assertEqual(
+                _apply_neuron_layer(neurons, topology),
+                reference_neuron_layer(neurons, topology),
+            )
+
+    def test_reference_full_permutation_matches_production(self):
+        rng = random.Random(314159)
+        states = [
+            0,
+            (1 << STATE_BITS) - 1,
+            1,
+            1 << (STATE_BITS - 1),
+            int("10" * (STATE_BITS // 2), 2),
+            int("01" * (STATE_BITS // 2), 2),
+        ]
+        states.extend(rng.getrandbits(STATE_BITS) for _ in range(8))
+        for state in states:
+            with self.subTest(state_hex=hex(state)[:34]):
+                self.assertEqual(_permute_int(state), reference_permute(state))
 
 
 class RewiringPropertyTests(unittest.TestCase):
@@ -175,6 +204,36 @@ class SpongeInterfaceTests(unittest.TestCase):
             digest = neural_sponge_hash(msg)
             self.assertEqual(len(digest), 32)
             self.assertEqual(digest, neural_sponge_hash(msg))
+
+    def test_frame_encoding_is_unambiguous_and_exact(self):
+        self.assertEqual(
+            _frame(b"abc", b"hash"),
+            b"PQCN-SELF-REWIRING-SPONGE-V3.1\\x00" + b"\\x04hash" +
+            (3).to_bytes(8, "big") + b"abc",
+        )
+        self.assertNotEqual(_frame(b"ab", b"c"), _frame(b"a", b"bc"))
+
+    def test_byte_api_rejects_wrong_state_lengths_and_types(self):
+        for bad in ("", bytearray(STATE_BYTES), memoryview(bytes(STATE_BYTES)), None):
+            with self.subTest(value_type=type(bad).__name__):
+                with self.assertRaises(TypeError):
+                    neural_permute(bad)
+                with self.assertRaises(TypeError):
+                    neural_permute_inverse(bad)
+        for bad in (b"", bytes(STATE_BYTES - 1), bytes(STATE_BYTES + 1)):
+            with self.subTest(length=len(bad)):
+                with self.assertRaises(ValueError):
+                    neural_permute(bad)
+                with self.assertRaises(ValueError):
+                    neural_permute_inverse(bad)
+
+    def test_integer_permutation_rejects_invalid_values(self):
+        for bad in (-1, 1 << STATE_BITS, True, 1.0, "0"):
+            with self.subTest(value=repr(bad)):
+                with self.assertRaises(ValueError):
+                    _permute_int(bad)
+                with self.assertRaises(ValueError):
+                    _invert_int(bad)
 
     def test_length_and_type_validation(self):
         with self.assertRaises(TypeError):
