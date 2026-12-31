@@ -1,39 +1,38 @@
-"""Experimental self-rewiring neural sponge v3.
+"""Experimental self-rewiring neural sponge v3.1.
 
-The 640-bit permutation contains 128 binary neurons and 512 mutable
-connection bits. The connection topology is part of the state and is
-rewired deterministically from the current neuron values. Neuron updates
-are topology-controlled Toffoli gates. The complete transition is built
-from reversible operations and has an explicit inverse.
+The topology stores four 7-bit source-neuron addresses per neuron. A
+state-tweaked Feistel permutation rewrites all 512 addresses each round.
+Neuron updates use the current topology as controls. The complete transition
+has an explicit inverse.
 
-SECURITY WARNING: this is an unreviewed research construction. Bijectivity,
-round-trip tests, avalanche measurements, and statistical tests do NOT
-establish cryptographic security or post-quantum security. Do not use it
-for keys, signatures, encryption, authentication, or real secrets.
+RESEARCH ONLY. No cryptographic or post-quantum security claim is made.
 """
 from __future__ import annotations
-
-from itertools import combinations
 
 NEURONS = 128
 DEGREE = 4
 EDGE_COUNT = NEURONS * DEGREE
-STATE_BITS = NEURONS + EDGE_COUNT
+ADDRESS_BITS = 7
+TOPOLOGY_BITS = EDGE_COUNT * ADDRESS_BITS
+STATE_BITS = NEURONS + TOPOLOGY_BITS
 STATE_BYTES = STATE_BITS // 8
 RATE_BYTES = 32
 CAPACITY_BITS = STATE_BITS - RATE_BYTES * 8
 ROUNDS = 24
+REWIRE_ROUNDS = 12
+_MASK_NEURONS = (1 << NEURONS) - 1
+_MASK_HALF = (1 << (TOPOLOGY_BITS // 2)) - 1
+_MASK_TOPOLOGY = (1 << TOPOLOGY_BITS) - 1
+_MASK_STATE = (1 << STATE_BITS) - 1
+_HALF_BITS = TOPOLOGY_BITS // 2
 _OFFSETS = (1, 7, 29, 53)
-_PAIRS = tuple(combinations(range(DEGREE), 2))
-_MASK = (1 << STATE_BITS) - 1
 
 
-def _edge_index(target: int, slot: int) -> int:
-    return target * DEGREE + slot
-
-
-def _source(target: int, slot: int) -> int:
-    return (target + _OFFSETS[slot]) % NEURONS
+def _rotl(value: int, shift: int, width: int = _HALF_BITS) -> int:
+    mask = (1 << width) - 1
+    shift %= width
+    value &= mask
+    return ((value << shift) | (value >> (width - shift))) & mask
 
 
 def _round_constant(round_index: int) -> int:
@@ -48,53 +47,88 @@ def _round_constant(round_index: int) -> int:
     return x | (y << 64)
 
 
+def _neuron_tweak(neurons: int) -> int:
+    tweak = 0
+    for i in range(TOPOLOGY_BITS // NEURONS):
+        tweak |= neurons << (i * NEURONS)
+    return tweak & _MASK_HALF
+
+
+def _feistel_f(right: int, neurons: int, round_index: int) -> int:
+    tweak = _neuron_tweak(neurons)
+    a = _rotl(right, 17 + 11 * round_index)
+    b = _rotl(right, 43 + 7 * round_index)
+    c = _rotl(right, 91 + 13 * round_index)
+    d = _rotl(right, 137 + 17 * round_index)
+    nonlinear = (b & c) ^ (a & d) ^ (c & d)
+    keyed = _rotl(tweak, 19 + 23 * round_index)
+    constant = (_round_constant(round_index) |
+                (_round_constant(round_index + 29) << 128))
+    return (a ^ d ^ nonlinear ^ keyed ^ constant) & _MASK_HALF
+
+
+def _rewire(topology: int, neurons: int) -> int:
+    left = topology & _MASK_HALF
+    right = (topology >> _HALF_BITS) & _MASK_HALF
+    for r in range(REWIRE_ROUNDS):
+        left, right = right, (left ^ _feistel_f(right, neurons, r)) & _MASK_HALF
+    return left | (right << _HALF_BITS)
+
+
+def _unrewire(topology: int, neurons: int) -> int:
+    left = topology & _MASK_HALF
+    right = (topology >> _HALF_BITS) & _MASK_HALF
+    for r in range(REWIRE_ROUNDS - 1, -1, -1):
+        left, right = (right ^ _feistel_f(left, neurons, r)) & _MASK_HALF, left
+    return left | (right << _HALF_BITS)
+
+
+def _source(topology: int, target: int, slot: int) -> int:
+    index = target * DEGREE + slot
+    return (topology >> (index * ADDRESS_BITS)) & _MASK_NEURONS
+
+
 def _apply_neuron_layer(neurons: int, topology: int, reverse: bool = False) -> int:
     targets = range(NEURONS - 1, -1, -1) if reverse else range(NEURONS)
-    pairs = tuple(reversed(_PAIRS)) if reverse else _PAIRS
+    slots = range(DEGREE - 1, -1, -1) if reverse else range(DEGREE)
+    pairs = ((0, 1), (0, 2), (0, 3), (1, 2), (1, 3), (2, 3))
+    if reverse:
+        pairs = tuple(reversed(pairs))
     for target in targets:
         for left, right in pairs:
-            if ((topology >> _edge_index(target, left)) & 1) and ((topology >> _edge_index(target, right)) & 1):
-                a, b = _source(target, left), _source(target, right)
+            a = _source(topology, target, left)
+            b = _source(topology, target, right)
+            if a != target and b != target:
                 neurons ^= (((neurons >> a) & 1) & ((neurons >> b) & 1)) << target
-    return neurons
-
-
-def _rewire(neurons: int, topology: int) -> int:
-    toggles = 0
-    for target in range(NEURONS):
-        if (neurons >> target) & 1:
-            for slot in range(DEGREE):
-                if (neurons >> _source(target, slot)) & 1:
-                    toggles |= 1 << _edge_index(target, slot)
-    return topology ^ toggles
+    return neurons & _MASK_NEURONS
 
 
 def _permute_int(state: int) -> int:
-    if not isinstance(state, int) or isinstance(state, bool) or not 0 <= state <= _MASK:
+    if not isinstance(state, int) or isinstance(state, bool) or not 0 <= state <= _MASK_STATE:
         raise ValueError(f"state must be an integer in [0, 2^{STATE_BITS})")
-    neuron_mask = (1 << NEURONS) - 1
-    neurons, topology = state & neuron_mask, state >> NEURONS
+    neurons = state & _MASK_NEURONS
+    topology = (state >> NEURONS) & _MASK_TOPOLOGY
     for r in range(ROUNDS):
-        neurons ^= _round_constant(r)
+        neurons ^= _round_constant(r) & _MASK_NEURONS
         neurons = _apply_neuron_layer(neurons, topology)
-        topology = _rewire(neurons, topology)
+        topology = _rewire(topology, neurons)
     return neurons | (topology << NEURONS)
 
 
 def _invert_int(state: int) -> int:
-    if not isinstance(state, int) or isinstance(state, bool) or not 0 <= state <= _MASK:
+    if not isinstance(state, int) or isinstance(state, bool) or not 0 <= state <= _MASK_STATE:
         raise ValueError(f"state must be an integer in [0, 2^{STATE_BITS})")
-    neuron_mask = (1 << NEURONS) - 1
-    neurons, topology = state & neuron_mask, state >> NEURONS
+    neurons = state & _MASK_NEURONS
+    topology = (state >> NEURONS) & _MASK_TOPOLOGY
     for r in range(ROUNDS - 1, -1, -1):
-        topology = _rewire(neurons, topology)
+        topology = _unrewire(topology, neurons)
         neurons = _apply_neuron_layer(neurons, topology, reverse=True)
-        neurons ^= _round_constant(r)
+        neurons ^= _round_constant(r) & _MASK_NEURONS
     return neurons | (topology << NEURONS)
 
 
 def neural_permute(state: bytes) -> bytes:
-    """Apply the experimental 640-bit self-rewiring permutation."""
+    """Apply the experimental 3712-bit self-rewiring permutation."""
     if not isinstance(state, bytes):
         raise TypeError("state must be bytes")
     if len(state) != STATE_BYTES:
@@ -103,7 +137,7 @@ def neural_permute(state: bytes) -> bytes:
 
 
 def neural_permute_inverse(state: bytes) -> bytes:
-    """Invert neural_permute; included to test reversibility."""
+    """Invert neural_permute; included for correctness testing."""
     if not isinstance(state, bytes):
         raise TypeError("state must be bytes")
     if len(state) != STATE_BYTES:
@@ -116,12 +150,12 @@ def _frame(data: bytes, domain: bytes) -> bytes:
         raise TypeError("data must be bytes")
     if not isinstance(domain, bytes) or not domain or len(domain) > 255:
         raise ValueError("domain must be 1..255 bytes")
-    return (b"PQCN-SELF-REWIRING-SPONGE-V3\x00" + bytes([len(domain)])
+    return (b"PQCN-SELF-REWIRING-SPONGE-V3.1\x00" + bytes([len(domain)])
             + domain + len(data).to_bytes(8, "big") + data)
 
 
 def neural_sponge_xof(data: bytes, out_bytes: int, domain: bytes = b"xof") -> bytes:
-    """Experimental sponge XOF. Do not use for real secrets or protocols."""
+    """Experimental sponge XOF. Never use for production secrets."""
     if not isinstance(out_bytes, int) or isinstance(out_bytes, bool):
         raise TypeError("out_bytes must be an integer")
     if not 0 <= out_bytes <= (1 << 20):
