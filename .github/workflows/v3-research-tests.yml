@@ -21,3 +21,5 @@ jobs:
         run: PYTHONPATH=. python research/structural_audit_v3.py
       - name: Run neuron-layer structural audit
         run: PYTHONPATH=. python research/neuron_layer_audit_v3.py
+      - name: Run fixed-difference audit
+        run: PYTHONPATH=. python research/fixed_delta_audit_v3.py
