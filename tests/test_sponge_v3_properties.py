@@ -9,13 +9,64 @@ from pqc_neural.sponge_v3 import (
     STATE_BYTES, TOPOLOGY_BITS, _MASK_HALF, _MASK_TOPOLOGY, _rewire,
     _unrewire, _permute_int, _invert_int, neural_permute,
     neural_permute_inverse, neural_sponge_hash, neural_sponge_xof,
-    _source, _apply_neuron_layer, _frame,
+    _source, _apply_neuron_layer, _frame, _feistel_f,
+    _round_constant, _HALF_BITS, REWIRE_ROUNDS,
 )
 from reference_sponge_v3 import permute as reference_permute, neuron_layer as reference_neuron_layer
 
 
 def bit_count(x):
     return x.bit_count()
+
+
+
+class FeistelStructureTests(unittest.TestCase):
+    @staticmethod
+    def core(a, b, c, d):
+        return a ^ d ^ (b & c) ^ (a & d) ^ (c & d)
+
+    def test_local_boolean_core_truth_table_and_walsh_spectrum(self):
+        values = []
+        for x in range(16):
+            a, b, c, d = ((x >> 3) & 1, (x >> 2) & 1,
+                          (x >> 1) & 1, x & 1)
+            values.append(self.core(a, b, c, d))
+        self.assertEqual(sum(values), 10)
+        spectrum = []
+        for mask in range(16):
+            total = 0
+            for x, value in enumerate(values):
+                total += 1 if value == ((mask & x).bit_count() & 1) else -1
+            spectrum.append(total)
+        self.assertEqual(sorted(abs(x) for x in spectrum), [4] * 16)
+
+    def test_each_round_uses_four_distinct_rotated_input_bits(self):
+        for r in range(REWIRE_ROUNDS):
+            shifts = ((17 + 11*r) % _HALF_BITS,
+                      (43 + 7*r) % _HALF_BITS,
+                      (91 + 13*r) % _HALF_BITS,
+                      (137 + 17*r) % _HALF_BITS)
+            self.assertEqual(len(set(shifts)), 4)
+
+    def test_production_round_function_matches_local_boolean_core(self):
+        for r in range(REWIRE_ROUNDS):
+            shifts = ((17 + 11*r) % _HALF_BITS,
+                      (43 + 7*r) % _HALF_BITS,
+                      (91 + 13*r) % _HALF_BITS,
+                      (137 + 17*r) % _HALF_BITS)
+            for output_bit in (0, 37, _HALF_BITS - 1):
+                source_positions = tuple((output_bit - s) % _HALF_BITS for s in shifts)
+                self.assertEqual(len(set(source_positions)), 4)
+                constant = (_round_constant(r) |
+                            (_round_constant(r + 29) << 128))
+                for x in range(16):
+                    a, b, cbit, d = ((x >> 3) & 1, (x >> 2) & 1,
+                                     (x >> 1) & 1, x & 1)
+                    right = sum(bit << pos for bit, pos in zip(
+                        (a, b, cbit, d), source_positions))
+                    actual = (_feistel_f(right, 0, r) >> output_bit) & 1
+                    expected = self.core(a, b, cbit, d) ^ ((constant >> output_bit) & 1)
+                    self.assertEqual(actual, expected)
 
 
 class KnownAnswerTests(unittest.TestCase):
