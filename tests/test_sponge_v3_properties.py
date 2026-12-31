@@ -231,7 +231,7 @@ class SpongeInterfaceTests(unittest.TestCase):
     def test_frame_encoding_is_unambiguous_and_exact(self):
         self.assertEqual(
             _frame(b"abc", b"hash"),
-            b"PQCN-SELF-REWIRING-SPONGE-V3.1\\x00" + b"\\x04hash" +
+            b"PQCN-SELF-REWIRING-SPONGE-V3.1" + bytes((0, 4)) + b"hash" +
             (3).to_bytes(8, "big") + b"abc",
         )
         self.assertNotEqual(_frame(b"ab", b"c"), _frame(b"a", b"bc"))
