@@ -1,3 +1,4 @@
+import hashlib
 import os
 import random
 import unittest
@@ -15,6 +16,28 @@ from reference_sponge_v3 import permute as reference_permute, neuron_layer as re
 
 def bit_count(x):
     return x.bit_count()
+
+
+class KnownAnswerTests(unittest.TestCase):
+    def test_permutation_known_answers(self):
+        vectors = (
+            (0, "f9d593304c931ce52458cadd430600d84e6dd1c2da693dcf95e5da62f09d6c3a"),
+            ((1 << STATE_BITS) - 1, "bb024a3fa505c6f4373e0775c4e8950a66a0171242a502cf027eda1d11a7b0b5"),
+            (1 << (STATE_BITS - 1), "598ce748e6044c8f738a947d642d0ea5db2222e442365b215f625e4d5ee007fb"),
+            (int("10" * (STATE_BITS // 2), 2), "9b037d476e889eff9b992ecf32182ddde8bea369f8a83a18065651935278eb4f"),
+        )
+        for state, expected in vectors:
+            output = _permute_int(state).to_bytes(STATE_BYTES, "little")
+            self.assertEqual(hashlib.sha256(output).hexdigest(), expected)
+
+    def test_sponge_known_answers(self):
+        vectors = (
+            (b"", b"hash", "f858d53d4634e04c6b84cb8ff197d036014f8b51c479a58bc794eba44c52ac02"),
+            (b"abc", b"hash", "e3568d8d8235356009057d934b09becc99dadc1aaf754beaed5147cbb438e02d"),
+            (b"abc", b"other", "6f330a384667ada59c417864f48796e44fabfc5c63f8b29751ee369b0fb3d779"),
+        )
+        for message, domain, expected in vectors:
+            self.assertEqual(neural_sponge_hash(message, domain=domain).hex(), expected)
 
 
 class IndependentReferenceTests(unittest.TestCase):
