@@ -1,0 +1,172 @@
+import os
+import random
+import unittest
+from collections import Counter
+
+from pqc_neural.sponge_v3 import (
+    ADDRESS_BITS, DEGREE, EDGE_COUNT, NEURONS, RATE_BYTES, STATE_BITS,
+    STATE_BYTES, TOPOLOGY_BITS, _MASK_HALF, _MASK_TOPOLOGY, _rewire,
+    _unrewire, _permute_int, _invert_int, neural_permute,
+    neural_permute_inverse, neural_sponge_hash, neural_sponge_xof,
+)
+
+
+def bit_count(x):
+    return x.bit_count()
+
+
+class RewiringPropertyTests(unittest.TestCase):
+    def test_feistel_rewire_inverse_many_states(self):
+        rng = random.Random(20261231)
+        for _ in range(250):
+            topology = rng.getrandbits(TOPOLOGY_BITS)
+            neurons = rng.getrandbits(NEURONS)
+            self.assertEqual(_unrewire(_rewire(topology, neurons), neurons), topology)
+
+    def test_feistel_inverse_on_edge_cases(self):
+        cases = [
+            (0, 0),
+            (_MASK_TOPOLOGY, 0),
+            (0, (1 << NEURONS) - 1),
+            (_MASK_TOPOLOGY, (1 << NEURONS) - 1),
+            (int("10" * (TOPOLOGY_BITS // 2), 2), int("01" * (NEURONS // 2), 2)),
+        ]
+        for topology, neurons in cases:
+            self.assertEqual(_unrewire(_rewire(topology, neurons), neurons), topology)
+
+    def test_rewiring_depends_on_neuron_state(self):
+        rng = random.Random(77)
+        changed = 0
+        for _ in range(30):
+            topology = rng.getrandbits(TOPOLOGY_BITS)
+            n1 = rng.getrandbits(NEURONS)
+            n2 = n1 ^ (1 << rng.randrange(NEURONS))
+            changed += _rewire(topology, n1) != _rewire(topology, n2)
+        self.assertEqual(changed, 30)
+
+    def test_connection_addresses_remain_seven_bit_values(self):
+        rng = random.Random(88)
+        topology = _rewire(rng.getrandbits(TOPOLOGY_BITS), rng.getrandbits(NEURONS))
+        addresses = [(topology >> (i * ADDRESS_BITS)) & 127 for i in range(EDGE_COUNT)]
+        self.assertEqual(len(addresses), NEURONS * DEGREE)
+        self.assertTrue(all(0 <= address < NEURONS for address in addresses))
+
+    def test_address_change_statistics(self):
+        rng = random.Random(99)
+        changed_addresses = []
+        changed_bits = []
+        for _ in range(20):
+            topology = rng.getrandbits(TOPOLOGY_BITS)
+            neurons = rng.getrandbits(NEURONS)
+            result = _rewire(topology, neurons)
+            changed_addresses.append(sum(
+                ((topology >> (i * 7)) & 127) != ((result >> (i * 7)) & 127)
+                for i in range(EDGE_COUNT)
+            ))
+            changed_bits.append(bit_count(topology ^ result))
+        self.assertGreater(sum(changed_addresses) / len(changed_addresses), EDGE_COUNT * 0.90)
+        self.assertGreater(sum(changed_bits) / len(changed_bits), TOPOLOGY_BITS * 0.40)
+        print("ADDRESS_CHANGE mean={:.2f}/512 min={} max={}".format(
+            sum(changed_addresses) / len(changed_addresses),
+            min(changed_addresses), max(changed_addresses)))
+        print("TOPOLOGY_BIT_FLIPS mean={:.2f}/3584".format(
+            sum(changed_bits) / len(changed_bits)))
+
+
+class PermutationPropertyTests(unittest.TestCase):
+    def test_full_permutation_inverse_random_states(self):
+        rng = random.Random(20261230)
+        for _ in range(40):
+            state = rng.getrandbits(STATE_BITS)
+            self.assertEqual(_invert_int(_permute_int(state)), state)
+
+    def test_full_permutation_inverse_structured_states(self):
+        states = [
+            0,
+            (1 << STATE_BITS) - 1,
+            1,
+            1 << (STATE_BITS - 1),
+            int("10" * (STATE_BITS // 2), 2),
+            int("01" * (STATE_BITS // 2), 2),
+        ]
+        for state in states:
+            self.assertEqual(_invert_int(_permute_int(state)), state)
+
+    def test_no_collisions_in_random_sample(self):
+        rng = random.Random(101)
+        inputs = [rng.getrandbits(STATE_BITS) for _ in range(100)]
+        outputs = [_permute_int(x) for x in inputs]
+        self.assertEqual(len(set(outputs)), len(outputs))
+
+    def test_byte_api_matches_integer_api(self):
+        state = os.urandom(STATE_BYTES)
+        expected = _permute_int(int.from_bytes(state, "little")).to_bytes(STATE_BYTES, "little")
+        self.assertEqual(neural_permute(state), expected)
+        self.assertEqual(neural_permute_inverse(expected), state)
+
+    def test_single_bit_differential_statistics(self):
+        rng = random.Random(1234)
+        base = rng.getrandbits(STATE_BITS)
+        base_out = _permute_int(base)
+        neuron_distances = []
+        topology_distances = []
+        for bit in rng.sample(range(NEURONS), 32):
+            neuron_distances.append(bit_count(base_out ^ _permute_int(base ^ (1 << bit))))
+        for bit in rng.sample(range(NEURONS, STATE_BITS), 32):
+            topology_distances.append(bit_count(base_out ^ _permute_int(base ^ (1 << bit))))
+        n_mean = sum(neuron_distances) / len(neuron_distances)
+        t_mean = sum(topology_distances) / len(topology_distances)
+        print("ONE_BIT_AVALANCHE neuron mean={:.2f}/3712 range={}..{}".format(
+            n_mean, min(neuron_distances), max(neuron_distances)))
+        print("ONE_BIT_AVALANCHE topology mean={:.2f}/3712 range={}..{}".format(
+            t_mean, min(topology_distances), max(topology_distances)))
+        self.assertGreater(n_mean, STATE_BITS * 0.20)
+        self.assertGreater(t_mean, STATE_BITS * 0.20)
+
+    def test_input_validation(self):
+        with self.assertRaises(TypeError):
+            neural_permute("x")
+        with self.assertRaises(ValueError):
+            neural_permute(bytes(STATE_BYTES - 1))
+        with self.assertRaises(TypeError):
+            neural_permute_inverse("x")
+
+
+class SpongeInterfaceTests(unittest.TestCase):
+    def test_hash_determinism_and_domain_separation(self):
+        self.assertEqual(neural_sponge_hash(b"abc"), neural_sponge_hash(b"abc"))
+        self.assertNotEqual(neural_sponge_hash(b"abc", domain=b"hash"),
+                            neural_sponge_hash(b"abc", domain=b"other"))
+        self.assertNotEqual(neural_sponge_hash(b"ab", domain=b"c"),
+                            neural_sponge_hash(b"a", domain=b"bc"))
+
+    def test_xof_prefix_and_lengths(self):
+        short = neural_sponge_xof(b"prefix test", 32)
+        long = neural_sponge_xof(b"prefix test", 96)
+        self.assertEqual(short, long[:32])
+        self.assertEqual(len(neural_sponge_xof(b"", 0)), 0)
+        self.assertEqual(len(neural_sponge_xof(b"x", 257)), 257)
+
+    def test_rate_boundary_messages(self):
+        for length in (0, 1, RATE_BYTES - 1, RATE_BYTES, RATE_BYTES + 1,
+                       2 * RATE_BYTES - 1, 2 * RATE_BYTES, 2 * RATE_BYTES + 1):
+            msg = bytes((i * 13 + 7) & 255 for i in range(length))
+            digest = neural_sponge_hash(msg)
+            self.assertEqual(len(digest), 32)
+            self.assertEqual(digest, neural_sponge_hash(msg))
+
+    def test_length_and_type_validation(self):
+        with self.assertRaises(TypeError):
+            neural_sponge_hash("not bytes")
+        with self.assertRaises(TypeError):
+            neural_sponge_xof(b"x", 2.5)
+        with self.assertRaises(ValueError):
+            neural_sponge_xof(b"x", -1)
+        with self.assertRaises(ValueError):
+            neural_sponge_hash(b"x", domain=b"")
+        with self.assertRaises(ValueError):
+            neural_sponge_hash(b"x", domain=b"d" * 256)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
