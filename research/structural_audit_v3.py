@@ -9,8 +9,9 @@ import itertools
 import random
 
 from pqc_neural.sponge_v3 import (
-    _feistel_f, _rewire, _round_constant, _MASK_HALF,
-    _HALF_BITS, REWIRE_ROUNDS, NEURONS, STATE_BITS, _permute_int,
+    _feistel_f, _rewire, _round_constant, _MASK_HALF, _MASK_NEURONS,
+    _HALF_BITS, REWIRE_ROUNDS, NEURONS, STATE_BITS, ROUNDS,
+    _apply_neuron_layer,
 )
 
 
@@ -78,27 +79,45 @@ def differential_round_profiles(samples=64, flips_per_half=64):
     return profiles
 
 
-def full_permutation_differentials(samples=4, flips_per_class=32):
+def advance_outer_round(state, round_index):
+    neurons = state & _MASK_NEURONS
+    topology = state >> NEURONS
+    neurons ^= _round_constant(round_index) & _MASK_NEURONS
+    neurons = _apply_neuron_layer(neurons, topology)
+    topology = _rewire(topology, neurons)
+    return neurons | (topology << NEURONS)
+
+
+def full_permutation_round_profiles(samples=4, flips_per_class=32):
     rng = random.Random(20270101)
-    results = {"neuron": [], "topology": []}
+    profiles = {
+        "neuron": [[] for _ in range(ROUNDS)],
+        "topology": [[] for _ in range(ROUNDS)],
+    }
     for _ in range(samples):
         state = rng.getrandbits(STATE_BITS)
-        baseline = _permute_int(state)
+        base_path = [state]
+        for round_index in range(ROUNDS):
+            base_path.append(advance_outer_round(base_path[-1], round_index))
         for category, start, stop in (
             ("neuron", 0, NEURONS),
             ("topology", NEURONS, STATE_BITS),
         ):
             for position in rng.sample(range(start, stop), flips_per_class):
-                changed = _permute_int(state ^ (1 << position))
-                results[category].append((baseline ^ changed).bit_count())
-    return results
+                changed = state ^ (1 << position)
+                for round_index in range(ROUNDS):
+                    changed = advance_outer_round(changed, round_index)
+                    profiles[category][round_index].append(
+                        (base_path[round_index + 1] ^ changed).bit_count())
+    return profiles
+
 
 def main():
     values, spectrum = walsh_spectrum()
     ones = sum(values)
     offsets = check_round_offsets()
     profiles = differential_round_profiles()
-    full_diff = full_permutation_differentials()
+    full_profiles = full_permutation_round_profiles()
     print("LOCAL_CORE_ONES={}/16".format(ones))
     print("LOCAL_CORE_WALSH={}".format(",".join(map(str, spectrum))))
     print("LOCAL_CORE_MAX_ABS_WALSH={}".format(max(map(abs, spectrum))))
@@ -112,10 +131,13 @@ def main():
             right_mean = sum(right_values) / len(right_values)
             print("  round={} left_mean={:.2f} right_mean={:.2f} total_mean={:.2f}".format(
                 index, left_mean, right_mean, left_mean + right_mean))
-    for category, distances in full_diff.items():
-        print("FULL_PERMUTATION_DIFFERENTIAL={} samples={} mean={:.2f}/{} range={}..{}".format(
-            category, len(distances), sum(distances) / len(distances),
-            STATE_BITS, min(distances), max(distances)))
+    for category, rounds in full_profiles.items():
+        print("FULL_PERMUTATION_ROUND_PROFILE={}".format(category))
+        for index, distances in enumerate(rounds, 1):
+            mean = sum(distances) / len(distances)
+            print("  outer_round={} samples={} mean={:.2f}/{} range={}..{}".format(
+                index, len(distances), mean, STATE_BITS,
+                min(distances), max(distances)))
 
 
 if __name__ == "__main__":
