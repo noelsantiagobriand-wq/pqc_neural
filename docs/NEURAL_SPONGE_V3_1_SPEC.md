@@ -56,9 +56,19 @@ Define:
 
 Then `F(R,n,r) = (a XOR d XOR q XOR k XOR C) mod 2^1792`.
 
-`RC(i)` is the 128-bit concatenation of two 64-bit SplitMix-style values:
-the exact constants and shifts are specified by `_round_constant` in the
-implementation and mirrored in the independent test reference.
+Define arithmetic modulo `2^64`. Let
+`x = 0x9E3779B97F4A7C15 * (i+1)` and
+`y = 0xD1B54A32D192ED03 * (i+3)`. Then, in order:
+
+- `x := x XOR (x >> 30)`
+- `x := x * 0xBF58476D1CE4E5B9`
+- `x := x XOR (x >> 27)`
+- `y := y XOR (y >> 31)`
+- `y := y * 0x94D049BB133111EB`
+- `y := y XOR (y >> 29)`
+
+After each multiplication, reduce modulo `2^64`. Finally,
+`RC(i) = x OR (y << 64)`, a 128-bit value.
 
 ## Full permutation
 
