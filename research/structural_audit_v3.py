@@ -45,36 +45,57 @@ def check_round_offsets():
     return rows
 
 
-def sampled_rewire_differentials(samples=12, flips_per_sample=16):
+def differential_round_profiles(samples=24, flips_per_half=32):
     rng = random.Random(20261231)
-    distances = []
+    profiles = {
+        "left_input": [[[], []] for _ in range(REWIRE_ROUNDS)],
+        "right_input": [[[], []] for _ in range(REWIRE_ROUNDS)],
+    }
     for _ in range(samples):
         topology = rng.getrandbits(2 * _HALF_BITS)
         neurons = rng.getrandbits(NEURONS)
-        baseline = _rewire(topology, neurons)
-        positions = rng.sample(range(2 * _HALF_BITS), flips_per_sample)
-        for position in positions:
-            changed = _rewire(topology ^ (1 << position), neurons)
-            distances.append((baseline ^ changed).bit_count())
-    return distances
+        base_left = topology & _MASK_HALF
+        base_right = (topology >> _HALF_BITS) & _MASK_HALF
+        base = (base_left, base_right)
+        positions = {
+            "left_input": rng.sample(range(_HALF_BITS), flips_per_half),
+            "right_input": rng.sample(range(_HALF_BITS, 2 * _HALF_BITS), flips_per_half),
+        }
+        for category, selected in positions.items():
+            for position in selected:
+                changed_state = topology ^ (1 << position)
+                changed = (
+                    changed_state & _MASK_HALF,
+                    (changed_state >> _HALF_BITS) & _MASK_HALF,
+                )
+                l0, r0 = base
+                l1, r1 = changed
+                for round_index in range(REWIRE_ROUNDS):
+                    l0, r0 = r0, (l0 ^ _feistel_f(r0, neurons, round_index)) & _MASK_HALF
+                    l1, r1 = r1, (l1 ^ _feistel_f(r1, neurons, round_index)) & _MASK_HALF
+                    profiles[category][round_index][0].append((l0 ^ l1).bit_count())
+                    profiles[category][round_index][1].append((r0 ^ r1).bit_count())
+    return profiles
 
 
 def main():
     values, spectrum = walsh_spectrum()
     ones = sum(values)
     offsets = check_round_offsets()
-    distances = sampled_rewire_differentials()
+    profiles = differential_round_profiles()
     print("LOCAL_CORE_ONES={}/16".format(ones))
     print("LOCAL_CORE_WALSH={}".format(",".join(map(str, spectrum))))
     print("LOCAL_CORE_MAX_ABS_WALSH={}".format(max(map(abs, spectrum))))
     print("ALL_ROUND_OFFSETS_DISTINCT={}".format(
         all(len(set(row)) == 4 for row in offsets)))
     print("ROUND_OFFSETS={}".format(offsets))
-    print("REWIRE_DIFFERENTIAL_SAMPLES={}".format(len(distances)))
-    print("REWIRE_DIFFERENTIAL_MEAN={:.3f}/{}".format(
-        sum(distances) / len(distances), 2 * _HALF_BITS))
-    print("REWIRE_DIFFERENTIAL_RANGE={}..{}".format(
-        min(distances), max(distances)))
+    for category, rounds in profiles.items():
+        print("DIFFERENTIAL_PROFILE={}".format(category))
+        for index, (left_values, right_values) in enumerate(rounds, 1):
+            left_mean = sum(left_values) / len(left_values)
+            right_mean = sum(right_values) / len(right_values)
+            print("  round={} left_mean={:.2f} right_mean={:.2f} total_mean={:.2f}".format(
+                index, left_mean, right_mean, left_mean + right_mean))
 
 
 if __name__ == "__main__":
