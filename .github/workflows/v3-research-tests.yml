@@ -23,3 +23,5 @@ jobs:
         run: PYTHONPATH=. python research/neuron_layer_audit_v3.py
       - name: Run fixed-difference audit
         run: PYTHONPATH=. python research/fixed_delta_audit_v3.py
+      - name: Run restricted-subspace algebraic degree audit
+        run: PYTHONPATH=. python research/algebraic_degree_audit_v3.py
