@@ -39,3 +39,5 @@ jobs:
         run: PYTHONPATH=. python research/calibrated_feistel_differentials_v3.py
       - name: Run full 24-round permutation differential null comparison
         run: PYTHONPATH=. python research/full_permutation_differential_null_v3.py
+      - name: Run full-permutation bitwise differential correlation screen
+        run: PYTHONPATH=. python research/full_permutation_bitwise_differentials_v3.py
