@@ -17,6 +17,7 @@ from pqc_neural.sponge_v3 import STATE_BITS, _MASK_STATE, _permute_int
 
 SAMPLES = 1024
 COORDINATES = 256
+NULL_REPLICATES = 64
 FAMILIES = {
     "neuron_bit_0": 1 << 0,
     "neuron_bit_63": 1 << 63,
@@ -72,25 +73,30 @@ def main():
     rng = random.Random(0xB17C0A5)
     coordinate_rng = random.Random(0x256B17)
     coords = np.array(sorted(coordinate_rng.sample(range(STATE_BITS), COORDINATES)))
-    null = null_matrix(rng)
-    null_bias, null_bit, null_corr = summarize(null, coords)
+    null_stats = [summarize(null_matrix(rng), coords) for _ in range(NULL_REPLICATES)]
+    null_biases = np.array([item[0] for item in null_stats])
+    null_corrs = np.array([item[2] for item in null_stats])
+    bias_q95 = float(np.quantile(null_biases, 0.95))
+    corr_q95 = float(np.quantile(null_corrs, 0.95))
     print("FULL_PERMUTATION_BITWISE_DIFFERENTIAL_SCREEN")
     print(
-        f"STATE_BITS={STATE_BITS} SAMPLES={SAMPLES} "
+        f"STATE_BITS={STATE_BITS} SAMPLES={SAMPLES} NULL_REPLICATES={NULL_REPLICATES} "
         f"PAIRWISE_COORDINATES={COORDINATES} PAIRS={COORDINATES*(COORDINATES-1)//2}"
     )
     print(
-        f"NULL max_abs_bit_bias={null_bias:.5f} bit={null_bit} "
-        f"max_abs_pair_phi={null_corr:.5f}"
+        f"NULL bias_median={np.median(null_biases):.5f} bias_q95={bias_q95:.5f} "
+        f"bias_max={null_biases.max():.5f} "
+        f"pair_phi_median={np.median(null_corrs):.5f} "
+        f"pair_phi_q95={corr_q95:.5f} pair_phi_max={null_corrs.max():.5f}"
     )
     for name, delta in FAMILIES.items():
         matrix = actual_matrix(delta, rng)
         max_bias, bit, max_corr = summarize(matrix, coords)
         print(
             f"FAMILY={name} max_abs_bit_bias={max_bias:.5f} bit={bit} "
-            f"null_bias={null_bias:.5f} bias_ratio={max_bias/null_bias:.3f} "
-            f"max_abs_pair_phi={max_corr:.5f} null_pair_phi={null_corr:.5f} "
-            f"correlation_ratio={max_corr/null_corr:.3f}"
+            f"null_bias_q95={bias_q95:.5f} bias_q95_ratio={max_bias/bias_q95:.3f} "
+            f"max_abs_pair_phi={max_corr:.5f} null_pair_phi_q95={corr_q95:.5f} "
+            f"correlation_q95_ratio={max_corr/corr_q95:.3f}"
         )
 
 
