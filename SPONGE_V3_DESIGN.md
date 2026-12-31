@@ -1,54 +1,65 @@
-# Sponge v3 design status
+# Self-Rewiring Neural Sponge v3 — research prototype
 
-## Purpose
+## Core idea
 
-Version 3 replaces the hand-designed finite-field permutation in v2 with
-standardized SHAKE256 (FIPS 202) for the cryptographic sponge backend.
-The module provides domain-separated hashing/XOF, HMAC-SHA3-256-based
-keyed PRF and MAC operations, and an HKDF-style key derivation interface.
+The defining feature is a network whose connectivity changes as a deterministic
+function of its neuron state. Both neuron values and connection bits belong to
+the permutation state. This preserves the self-rewiring idea rather than
+replacing it with a fixed-connectivity neural network.
 
-This is an intentional security reset, not a claim that the v2 construction
-has been repaired or that a novel permutation has been proven secure.
+## State and topology
 
-## Security boundary
+- 128 binary neurons.
+- Four candidate incoming connections per neuron (512 mutable edge bits).
+- Total permutation state: 640 bits (80 bytes).
+- Candidate source offsets: 1, 7, 29, and 53 modulo 128.
+- 24 rounds; 32-byte sponge rate and 384-bit nominal capacity.
 
-- SHAKE256 is the unkeyed sponge primitive.
-- HMAC-SHA3-256 is used for keyed PRF/MAC operations.
-- Key derivation uses HMAC-SHA3-256 extract/expand with explicit context.
-- Domains and message lengths are encoded unambiguously.
-- MAC verification uses constant-time comparison.
-- This module does not implement AEAD. Do not use a hash or MAC as a
-  substitute for authenticated encryption.
-- This module does not make the custom KEM or UOV signature scheme secure.
-  Those constructions require separate analysis and parameter validation.
+The candidate-edge slots provide a fixed address space for connections. Their
+bits determine which connections are active in a given round. The active
+topology evolves during permutation execution.
 
-## Why v3 does not retain the v2 round function as its security backend
+## Reversible round
 
-The v2 permutation is a custom 48-element finite-field construction.
-Invertibility and statistical tests do not establish pseudorandom-permutation
-security. There is no established security reduction or public cryptanalysis
-supporting its use for real secrets. Keeping it as the production backend
-would repeat the central unsupported assumption of v2.
+For each round, in order:
 
-The finite-field design can remain as a separate experimental research
-candidate, but it must not be used for key generation, encryption, or
-authentication until it has survived independent cryptanalysis.
+1. XOR a fixed public round constant into the neuron register.
+2. For each neuron, apply topology-controlled Toffoli gates. A gate targeting
+   neuron i uses two of its four candidate source neurons as controls and is
+   enabled when both corresponding connection bits are set.
+3. Rewire: toggle each candidate edge (i, source) when both endpoint neuron
+   bits are 1.
 
-## API
+The neuron layer is a sequence of Toffoli gates, each self-inverse. Its inverse
+is the same gates in reverse order. The rewiring layer is A ^= H(x) while x
+is unchanged, so it is also self-inverse. Round constants are XORs and hence
+self-inverse. Therefore the full state transition is bijective; the inverse
+routine reverses the rounds and undoes these operations in reverse order.
 
-- `sponge_hash(data, out_bytes=32, domain=b"hash")`
-- `sponge_xof(data, out_bytes, domain=b"xof")`
-- `sponge_prf(key, data, out_bytes=32, domain=b"prf")`
-- `sponge_kdf(ikm, out_bytes=32, salt=b"", info=b"")`
-- `sponge_mac(key, data, tag_bytes=32, domain=b"mac")`
-- `verify_sponge_mac(key, data, tag, domain=b"mac")`
+## Sponge interface
 
-All inputs are bytes. Keys for keyed operations must be at least 32 bytes.
-MAC tags are 16–32 bytes. The XOF output limit is 1 MiB per call.
+The prototype provides a domain-separated byte-oriented sponge XOF/hash
+interface. It is an experimental research object only. It is not wired into
+the KEM, signature, encryption, or key derivation code.
 
-## Status
+## Security status — important
 
-Research prototype. The standardized primitives are established, but the
-integration into the full PQC suite, protocol review, dependency policy,
-test coverage, and independent review remain necessary. Do not claim that
-the complete suite is NIST Level 1 or otherwise certified.
+This design is **not established secure and is not established post-quantum
+secure**. Reversibility proves only that the round function is a permutation.
+It does not prove pseudorandomness, collision resistance, preimage resistance,
+indifferentiability, or resistance to classical/quantum cryptanalysis.
+
+The 384-bit nominal capacity gives only a generic bound under ideal-permutation
+assumptions; it says nothing about structural attacks against this specific
+construction. The restricted candidate-edge topology, simple AND-based
+rewiring rule, low-degree Toffoli layer, and fixed offsets are all potential
+attack surfaces. Do not use this prototype for real secrets or production
+protocols.
+
+## Initial validation
+
+The unit tests check the implementation's inverse, deterministic output,
+framing, XOF prefix consistency, and input validation. These are correctness
+tests, not security tests. Further work must include structural analysis,
+SAT/SMT and algebraic attacks, differential/linear analysis, reduced-round
+experiments, and a quantum-aware security argument before making any PQC claim.
