@@ -138,7 +138,7 @@ def main():
     print(f"ROUNDS=12 HALF_BITS={_HALF_BITS} PERIOD_BLOCKS={BLOCKS}")
     print(f"NEURON_TWEAK_SAMPLES={tweak_count}")
     print(f"PERIODIC_TOPOLOGY_SAMPLES_PER_HALF={periodic_count}")
-    summarize("RELATED_NEURON_TWEAK", related_tweak_rows(), _HALF_BITS)
+    summarize("RELATED_NEURON_TWEAK", related_tweak_rows(), 2 * _HALF_BITS)
     summarize("PERIODIC_INPUT_LEFT_HALF", periodic_rows(0), 2 * _HALF_BITS)
     summarize("PERIODIC_INPUT_RIGHT_HALF", periodic_rows(1), 2 * _HALF_BITS)
 
