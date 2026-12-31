@@ -43,3 +43,5 @@ jobs:
         run: PYTHONPATH=. python research/full_permutation_bitwise_differentials_v3.py
       - name: Confirm full-permutation differential bias candidates
         run: PYTHONPATH=. python research/full_permutation_bias_confirmation_v3.py
+      - name: Run higher-order differential attack
+        run: PYTHONPATH=. python research/higher_order_differential_attack_v3.py
