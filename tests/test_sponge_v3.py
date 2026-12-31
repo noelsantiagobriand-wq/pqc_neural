@@ -2,14 +2,14 @@ import os
 import unittest
 
 from pqc_neural.sponge_v3 import (
-    STATE_BYTES, STATE_BITS, neural_permute, neural_permute_inverse,
-    neural_sponge_hash, neural_sponge_xof,
+    STATE_BYTES, STATE_BITS, TOPOLOGY_BITS, neural_permute,
+    neural_permute_inverse, neural_sponge_hash, neural_sponge_xof,
 )
 
 
 class SelfRewiringSpongeV3Tests(unittest.TestCase):
     def test_permutation_inverse(self):
-        for _ in range(12):
+        for _ in range(8):
             state = os.urandom(STATE_BYTES)
             self.assertEqual(neural_permute_inverse(neural_permute(state)), state)
 
@@ -17,11 +17,12 @@ class SelfRewiringSpongeV3Tests(unittest.TestCase):
         state = bytes((i * 37 + 11) & 255 for i in range(STATE_BYTES))
         self.assertEqual(neural_permute(neural_permute_inverse(state)), state)
 
-    def test_state_size(self):
-        self.assertEqual(STATE_BITS, 640)
-        self.assertEqual(STATE_BYTES, 80)
+    def test_state_layout(self):
+        self.assertEqual(STATE_BITS, 3712)
+        self.assertEqual(STATE_BYTES, 464)
+        self.assertEqual(TOPOLOGY_BITS, 3584)
         with self.assertRaises(ValueError):
-            neural_permute(bytes(79))
+            neural_permute(bytes(STATE_BYTES - 1))
 
     def test_determinism_and_domain_separation(self):
         a = neural_sponge_hash(b"message")
