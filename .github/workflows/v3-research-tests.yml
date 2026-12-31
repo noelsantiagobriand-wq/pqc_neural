@@ -41,3 +41,5 @@ jobs:
         run: PYTHONPATH=. python research/full_permutation_differential_null_v3.py
       - name: Run full-permutation bitwise differential correlation screen
         run: PYTHONPATH=. python research/full_permutation_bitwise_differentials_v3.py
+      - name: Confirm full-permutation differential bias candidates
+        run: PYTHONPATH=. python research/full_permutation_bias_confirmation_v3.py
