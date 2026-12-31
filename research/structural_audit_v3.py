@@ -45,7 +45,7 @@ def check_round_offsets():
     return rows
 
 
-def differential_round_profiles(samples=24, flips_per_half=32):
+def differential_round_profiles(samples=64, flips_per_half=64):
     rng = random.Random(20261231)
     profiles = {
         "left_input": [[[], []] for _ in range(REWIRE_ROUNDS)],
