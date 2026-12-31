@@ -62,10 +62,7 @@ def actual_batch(directions: tuple[int, ...], rng: random.Random):
         for _ in range(SAMPLES)
     ]
     matrix = bit_matrix(values)
-    weights = np.unpackbits(
-        np.array([v.to_bytes((WIDTH + 7) // 8, "little") for v in values], dtype=np.uint8),
-        axis=1, bitorder="little"
-    )[:, :WIDTH].sum(axis=1)
+    weights = matrix.sum(axis=1)
     biases = np.abs(matrix.mean(axis=0) - 0.5)
     return weights, float(biases.max()), int(biases.argmax())
 
