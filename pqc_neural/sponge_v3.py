@@ -21,6 +21,7 @@ CAPACITY_BITS = STATE_BITS - RATE_BYTES * 8
 ROUNDS = 24
 REWIRE_ROUNDS = 12
 _MASK_NEURONS = (1 << NEURONS) - 1
+_MASK_ADDRESS = (1 << ADDRESS_BITS) - 1
 _MASK_HALF = (1 << (TOPOLOGY_BITS // 2)) - 1
 _MASK_TOPOLOGY = (1 << TOPOLOGY_BITS) - 1
 _MASK_STATE = (1 << STATE_BITS) - 1
@@ -85,7 +86,7 @@ def _unrewire(topology: int, neurons: int) -> int:
 
 def _source(topology: int, target: int, slot: int) -> int:
     index = target * DEGREE + slot
-    return (topology >> (index * ADDRESS_BITS)) & _MASK_NEURONS
+    return (topology >> (index * ADDRESS_BITS)) & _MASK_ADDRESS
 
 
 def _apply_neuron_layer(neurons: int, topology: int, reverse: bool = False) -> int:
