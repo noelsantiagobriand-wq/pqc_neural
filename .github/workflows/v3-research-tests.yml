@@ -59,3 +59,5 @@ jobs:
         run: PYTHONPATH=. python research/multivariate_xof_state_prediction_attack_v3.py
       - name: Run chosen-input local topology recovery attack
         run: PYTHONPATH=. python research/chosen_input_local_topology_recovery_v3.py
+      - name: Test topology recovery with active neural background
+        run: PYTHONPATH=. python research/active_background_topology_recovery_v3.py
