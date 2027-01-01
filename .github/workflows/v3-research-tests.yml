@@ -49,3 +49,5 @@ jobs:
         run: PYTHONPATH=. python research/sponge_xof_multisqueeze_leakage_v3.py
       - name: Run chosen-message sponge differential attack
         run: PYTHONPATH=. python research/sponge_xof_chosen_message_differential_v3.py
+      - name: Attack sponge framing, padding boundaries, and XOF prefixes
+        run: PYTHONPATH=. python research/sponge_framing_padding_attack_v3.py
