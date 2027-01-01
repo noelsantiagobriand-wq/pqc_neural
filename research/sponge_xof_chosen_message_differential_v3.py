@@ -54,7 +54,7 @@ def metrics(matrix: np.ndarray) -> tuple[np.ndarray, float, tuple[int, int, int]
             if float(corr[idx]) > max_corr:
                 max_corr = float(corr[idx])
                 location = (a, b, idx)
-    return weights.mean(axis=0), float(bias.max()), (int(block), int(bit), max_bias_flat), max_corr
+    return weights.mean(axis=0), float(bias.max()), (int(block), int(bit), max_bias_flat), max_corr, location
 
 
 def null_matrix(rng: random.Random) -> np.ndarray:
@@ -80,13 +80,13 @@ def main() -> None:
             changed = (int.from_bytes(message, "little") ^ delta).to_bytes(32, "little")
             matrix[i] = stream_bits(message) ^ stream_bits(changed)
 
-        mean_weights, max_bias, bias_location, max_corr = metrics(matrix)
+        mean_weights, max_bias, bias_location, max_corr, corr_location = metrics(matrix)
         null_biases = []
         null_corrs = []
         null_weight_means = []
         for _ in range(NULL_REPLICATES):
             null = null_matrix(null_rng)
-            nw, nb, _, nc = metrics(null)
+            nw, nb, _, nc, _ = metrics(null)
             null_weight_means.append(float(nw.mean()))
             null_biases.append(nb)
             null_corrs.append(nc)
@@ -101,7 +101,7 @@ def main() -> None:
             f"null_mean={weight_null_mean:.3f} "
             f"max_bias={max_bias:.5f} bias_location=(block={bias_location[0]},bit={bias_location[1]}) "
             f"null_bias_q95={bias_q95:.5f} "
-            f"max_cross_block_corr={max_corr:.5f} corr_location={bias_location if False else 'see-correlation-stat'} "
+            f"max_cross_block_corr={max_corr:.5f} corr_location={corr_location} "
             f"null_corr_q95={corr_q95:.5f}"
         )
 
