@@ -64,12 +64,17 @@ def main():
         background_topology |= TARGET << (7 * index)
 
     pre_target = []
+    post_layer = []
     observed = []
     for neurons in vectors:
         before = _apply_neuron_layer(neurons, background_topology)
-        pre_target.append(before)
         after = _apply_neuron_layer(neurons, topology)
-        observed.append((after >> TARGET) & 1)
+        pre_target.append(before)
+        post_layer.append(after)
+        # The target bit already contains its input value. The observable
+        # connection contribution is the XOR difference, as in the isolated
+        # recovery experiment—not the absolute output bit.
+        observed.append(((after ^ before) >> TARGET) & 1)
 
     wanted = sum(int(bit) << i for i, bit in enumerate(observed))
     neuron_bits = np.asarray(
@@ -99,14 +104,12 @@ def main():
     print("BACKGROUND_ROWS=127_RANDOM_ACTIVE_ROWS")
     print("BACKGROUND_MODEL=KNOWN_TO_ATTACKER_FOR_THIS_COMPONENT_ATTACK")
 
-    # Now apply the actual state-dependent 12-round rewiring to the complete
-    # topology, using each chosen query's post-neuron state. Track the target
-    # addresses after rewiring. This checks whether the fixed hidden set remains
-    # stable across observations; it is a topology-churn test, not recovery.
+    # In the real outer round, rewiring consumes the post-neuron-layer state.
+    # Use that state here, not the pre-target vector.
     overlaps = []
     exact = 0
-    for before in pre_target:
-        rewired = _rewire(topology, before)
+    for after in post_layer:
+        rewired = _rewire(topology, after)
         current = source_set(rewired)
         overlap = len(set(hidden) & set(current)) / DEGREE
         overlaps.append(overlap)
@@ -123,6 +126,8 @@ def scan(batch, neuron_bits, wanted, matches):
     for query in range(neuron_bits.shape[0]):
         selected_bits = neuron_bits[query, candidates]
         weight = selected_bits.sum(axis=1)
+        # The six sequential Toffoli controls toggle the target by
+        # C(weight, 2) mod 2: one for weights 2 or 3, zero otherwise.
         bit = ((weight == 2) | (weight == 3)).astype(np.uint32)
         signature |= bit << query
     selected = candidates[signature == wanted]
