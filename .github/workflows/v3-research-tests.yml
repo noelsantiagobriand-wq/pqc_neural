@@ -61,3 +61,5 @@ jobs:
         run: PYTHONPATH=. python research/chosen_input_local_topology_recovery_v3.py
       - name: Test topology recovery with active neural background
         run: PYTHONPATH=. python research/active_background_topology_recovery_v3.py
+      - name: Attack differential leakage in exposed topology slice
+        run: PYTHONPATH=. python research/exposed_topology_slice_rewiring_attack_v3.py
