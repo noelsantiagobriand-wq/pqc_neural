@@ -47,3 +47,5 @@ jobs:
         run: PYTHONPATH=. python research/higher_order_differential_attack_v3.py
       - name: Run sponge-level multi-squeeze leakage screen
         run: PYTHONPATH=. python research/sponge_xof_multisqueeze_leakage_v3.py
+      - name: Run chosen-message sponge differential attack
+        run: PYTHONPATH=. python research/sponge_xof_chosen_message_differential_v3.py
