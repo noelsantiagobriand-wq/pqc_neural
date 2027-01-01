@@ -17,7 +17,7 @@ from pqc_neural.sponge_v3 import NEURONS, DEGREE, _apply_neuron_layer
 TARGET = NEURONS - 1
 QUERIES = 16
 CHUNK = 250_000
-SEED = 0xA1GEBRA if False else 0xA1E6B2A
+SEED = 0xA1E6B2A
 
 
 def parity_pair(bits: np.ndarray) -> np.ndarray:
