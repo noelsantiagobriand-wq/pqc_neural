@@ -53,3 +53,5 @@ jobs:
         run: PYTHONPATH=. python research/sponge_framing_padding_attack_v3.py
       - name: Run H-bomb linear and differential cryptanalysis
         run: PYTHONPATH=. python research/h_bomb_linear_differential_attack_v3.py
+      - name: Attack exposed neuron state across XOF squeezes
+        run: PYTHONPATH=. python research/neuron_exposure_state_leakage_attack_v3.py
