@@ -55,3 +55,5 @@ jobs:
         run: PYTHONPATH=. python research/h_bomb_linear_differential_attack_v3.py
       - name: Attack exposed neuron state across XOF squeezes
         run: PYTHONPATH=. python research/neuron_exposure_state_leakage_attack_v3.py
+      - name: Run multivariate XOF state prediction attack
+        run: PYTHONPATH=. python research/multivariate_xof_state_prediction_attack_v3.py
