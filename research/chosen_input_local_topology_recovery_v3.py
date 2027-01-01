@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import itertools
 import random
+
 import numpy as np
 
 from pqc_neural.sponge_v3 import NEURONS, DEGREE, _apply_neuron_layer
@@ -18,12 +19,6 @@ TARGET = NEURONS - 1
 QUERIES = 16
 CHUNK = 250_000
 SEED = 0xA1E6B2A
-
-
-def parity_pair(bits: np.ndarray) -> np.ndarray:
-    # XOR of all six pairwise ANDs: C(weight, 2) mod 2.
-    weight = bits.sum(axis=1)
-    return ((weight == 2) | (weight == 3))
 
 
 def main():
@@ -50,17 +45,25 @@ def main():
     wanted = sum(int(bit) << i for i, bit in enumerate(observed))
     matches = []
     tested = 0
-    addresses = np.arange(TARGET, dtype=np.uint8)
+
+    # Convert Python's 128-bit neuron states to a small byte matrix once.
+    # NumPy then indexes this matrix using candidate source-address arrays;
+    # it never has to convert a 128-bit Python integer to a C long.
+    neuron_bits = np.asarray(
+        [[(state >> address) & 1 for address in range(NEURONS)]
+         for state in vectors],
+        dtype=np.uint8,
+    )
 
     # Exhaustively evaluate all unordered 4-address sets in vectorized chunks.
     batch = []
     for combo in itertools.combinations(range(TARGET), DEGREE):
         batch.append(combo)
         if len(batch) == CHUNK:
-            tested += scan(batch, vectors, wanted, matches)
+            tested += scan(batch, neuron_bits, wanted, matches)
             batch.clear()
     if batch:
-        tested += scan(batch, vectors, wanted, matches)
+        tested += scan(batch, neuron_bits, wanted, matches)
 
     print("CHOSEN_INPUT_LOCAL_TOPOLOGY_RECOVERY")
     print(f"TARGET={TARGET} ADDRESS_SPACE={TARGET} DEGREE={DEGREE} "
@@ -72,20 +75,21 @@ def main():
     print("SCOPE=ISOLATED_SINGLE_NEURON_COMPONENT_NOT_FULL_PERMUTATION_RECOVERY")
 
 
-def scan(batch, vectors, wanted, matches):
-    c = np.asarray(batch, dtype=np.uint8)
-    signature = np.zeros(len(c), dtype=np.uint32)
-    for q, neuron_state in enumerate(vectors):
-        b0 = (neuron_state >> c[:, 0]) & 1
-        b1 = (neuron_state >> c[:, 1]) & 1
-        b2 = (neuron_state >> c[:, 2]) & 1
-        b3 = (neuron_state >> c[:, 3]) & 1
-        weight = b0 + b1 + b2 + b3
+def scan(batch, neuron_bits, wanted, matches):
+    candidates = np.asarray(batch, dtype=np.uint8)
+    signature = np.zeros(len(candidates), dtype=np.uint32)
+
+    for query in range(neuron_bits.shape[0]):
+        selected_bits = neuron_bits[query, candidates]
+        weight = selected_bits.sum(axis=1)
+        # The six sequential Toffoli controls toggle the target by
+        # C(weight, 2) mod 2: one for weights 2 or 3, zero otherwise.
         bit = ((weight == 2) | (weight == 3)).astype(np.uint32)
-        signature |= bit << q
-    selected = c[signature == wanted]
+        signature |= bit << query
+
+    selected = candidates[signature == wanted]
     matches.extend(tuple(int(x) for x in row) for row in selected)
-    return len(c)
+    return len(candidates)
 
 
 if __name__ == "__main__":
