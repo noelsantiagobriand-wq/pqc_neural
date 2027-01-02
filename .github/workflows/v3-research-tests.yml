@@ -67,3 +67,5 @@ jobs:
         run: PYTHONPATH=. python research/exposed_topology_slice_differential_confirmation_v3.py
       - name: Attack exposed-rate differentials after the complete permutation
         run: PYTHONPATH=. python research/full_permutation_exposed_rate_topology_attack_v3.py
+      - name: Test local capacity-to-rate Jacobian observability
+        run: PYTHONPATH=. python research/capacity_to_rate_local_jacobian_attack_v3.py
